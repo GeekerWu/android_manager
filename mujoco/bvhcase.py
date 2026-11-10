@@ -3,9 +3,27 @@ import numpy as np
 from scipy.spatial.transform import Rotation as R
 import os
 
-# --- Configuration ---
-# 验证您要求的角度：RightUpLeg -> RightLeg -> RightFoot
-MONITOR_ANGLE = ("RightUpLeg", "RightLeg", "RightFoot")
+# --- 配置区域 ---
+
+# 这里是核心：显式定义每个关节对应的三个计算点。
+# 这样可以确保计算出来的角度与你提供的物理位置完全对齐。
+JOINT_TO_POINTS_MAP = {
+    "Spine": ("Hips", "Spine", "Spine3"),
+    "Chest": ("Spine", "Spine3", "Neck"),
+    "Neck": ("Spine3", "Neck", "Neck_EndSite"),
+    "RightShoulder": ("Spine3", "RightArm", "RightForeArm"),
+    "LeftShoulder": ("Spine3", "LeftArm", "LeftForeArm"),
+    "RightElbow": ("RightArm", "RightForeArm", "RightHand"),
+    "LeftElbow": ("LeftArm", "LeftForeArm", "LeftHand"),
+    "RightWrist": ("RightForeArm", "RightHand", "RightHand_EndSite"),
+    "LeftWrist": ("LeftForeArm", "LeftHand", "LeftHand_EndSite"),
+    "RightHip": ("Hips", "RightUpLeg", "RightLeg"),
+    "LeftHip": ("Hips", "LeftUpLeg", "LeftLeg"),
+    "RightKnee": ("RightUpLeg", "RightLeg", "RightFoot"),
+    "LeftKnee": ("LeftUpLeg", "LeftLeg", "LeftFoot"),
+    "RightAnkle": ("RightLeg", "RightFoot", "RightFoot_EndSite"),
+    "LeftAnkle": ("LeftLeg", "LeftFoot", "LeftFoot_EndSite"),
+}
 
 def calculate_angle(p1, p2, p3):
     v1 = p1 - p2
@@ -26,8 +44,7 @@ def main():
 
     print(f"正在加载 {bvh_path}...")
     root, joint_map, motion_data = parse_bvh(bvh_path)
-    # print(' joint_map["RightUpLeg"]["offset"]',  joint_map["RightUpLeg"]["offset"])
-    # print('motion_data', motion_data)
+
     if not motion_data:
         print("在文件中未发现运动数据。")
         return
@@ -54,11 +71,10 @@ def main():
                 channels = curr["channels"]
                 rot_vals = []
                 rot_indices = [idx for idx, c in enumerate(channels) if "rotation" in c.lower()]
-                # 智能解析旋转数据：兼容带 "rotation" 标签的标准 BVH 和 alpha_pose 格式
+
                 if rot_indices:
                     rot_vals = [motion_data[f][start_idx + i] for i in rot_indices]
                 else:
-                    # 如果没找到 "rotation" 标签，尝试抓取前 3 或 4 个数值
                     num_vals = min(len(channels), 4)
                     if num_vals >= 3:
                         rot_vals = [motion_data[f][start_idx + i] for i in range(num_vals)]
@@ -74,6 +90,7 @@ def main():
                         curr_rot = R.from_quat(rot_vals)
                 else:
                     curr_rot = R.identity()
+
                 local_offset_rotated = p_rot.apply(curr["offset"])
                 current_pos = p_pos + local_offset_rotated
                 global_positions[curr["name"]][f] = current_pos
@@ -84,28 +101,33 @@ def main():
     else:
         print("警告: 由于没有根节点，无法计算全局坐标。")
 
-    # 验证监控点
-    missing_joints = [j for j in MONITOR_ANGLE if j not in joint_map]
-    if missing_joints:
-        print(f"警告: 监控点 {missing_joints} 在 BVH 文件中不存在！")
-
-    print(f"监控夹角: {MONITOR_ANGLE[0]} -> {MONITOR_ANGLE[1]} -> {MONITOR_ANGLE[2]}")
     print("-" * 30)
+    print("正在按照 JOINT_TO_POINTS_MAP 计算所有角度...")
 
-    for f in range(num_frames):
-        angle = 0.0
-        if all(j in global_positions for j in MONITOR_ANGLE):
-            p1 = global_positions[MONITOR_ANGLE[0]][f]
-            p2 = global_positions[MONITOR_ANGLE[1]][f]
-            p3 = global_positions[MONITOR_ANGLE[2]][f]
-            angle = calculate_angle(p1, p2, p3)
-            if f % 5 == 0: # 稍微减少一点打印频率
-                print(f"Frame {f:03d}: {angle:6.2f}° | {MONITOR_ANGLE[0]}: {p1}")
-                print(f"                | {MONITOR_ANGLE[1]}: {p2}")
-                print(f"                | {MONITOR_ANGLE[2]}: {p3}")
+    # 遍历所有定义的关节进行计算
+    for joint_name, points in JOINT_TO_POINTS_MAP.items():
+        p1_name, p2_name, p3_name = points
+
+        if all(p in global_positions for p in points):
+            # 计算该关节所有帧的角度
+            angles = []
+            for f in range(num_frames):
+                angle = calculate_angle(
+                    global_positions[p1_name][f],
+                    global_positions[p2_name][f],
+                    global_positions[p3_name][f]
+                )
+                angles.append(angle)
+
+            print(f"\n关节: {joint_name} ({p1_name} -> {p2_name} -> {p3_name})")
+            # 打印前 3 帧数据用于核对
+            for f in range(min(17, num_frames)):
+                print(f"  Frame {f:03d}: {angles[f]:6.2f}° | {p1_name}: {global_positions[p1_name][f]}")
+                print(f"                | {p2_name}: {global_positions[p2_name][f]}")
+                print(f"                | {p3_name}: {global_positions[p3_name][f]}")
         else:
-            if f % 5 == 0:
-                print(f"Frame {f:03d}: [跳过，关键点缺失]")
+            missing = [p for p in points if p not in global_positions]
+            print(f"警告: 关节 {joint_name} 计算失败，缺失点: {missing}")
 
 if __name__ == "__main__":
     main()

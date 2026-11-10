@@ -6,8 +6,8 @@ print(f"Mujoco version: {mujoco.__version__}")
 print(f"Viewer contents: {dir(mujoco.viewer)}")
 
 # 直接使用相对路径，不需要写 D:\... 这一大串
-MODEL_PATH = "D:/android_manager/mujoco/model/testgroup/mjcf/testgroup.xml"
-# MODEL_PATH = "D:/android_manager/mujoco/model/robot_structure_real_size/mjcf/robot_structure_real_size.xml"
+# MODEL_PATH = "D:/android_manager/mujoco/model/testgroup/mjcf/testgroup.xml"
+MODEL_PATH = "D:/android_manager/mujoco/model/robot_structure_real_size/mjcf/robot_structure_real_size.xml"
 
 
 def main():

@@ -36,6 +36,29 @@ def parse_bvh(file_path):
                 elif "CHANNELS" in next_line:
                     # 修复：跳过开头的数字计数，例如 "6 Xposition..." -> ["Xposition", ...]
                     channels = next_line.split()[2:]
+                #单独处理 End Site 的情况 会提前淡出添加一个joint_map
+                elif "End Site" in next_line:
+                    # print(f"DEBUG: 发现 End Site 块，位于关节 '{name}' 的下方，行号: {next_i}")
+                    for next_Sub_i in range(i + 2, min(i + 3, len(lines))):
+                        next_Sub_line = lines[next_Sub_i].strip()
+                        # print(f"DEBUG: 检查 End Site 的下2行，行号: {next_Sub_i}, 内容: {next_Sub_line}")
+                        if "OFFSET" in next_Sub_line:
+                            # print(f"DEBUG: 解析 End Site 的 OFFSET，行号: {next_i}, 内容: {next_line}")
+                            Sub_parts = next_Sub_line.split()
+                            EndSite_offset = np.array([float(x) for x in Sub_parts[1:4]])
+
+                            # 生成唯一名称，例如 "RightFoot_EndSite"
+                            unique_name = f"{name}_EndSite"
+                            # 将这个唯一的 End Site 加入 joint_map
+                            joint_map[unique_name] = {
+                                "name": unique_name,
+                                "offset": EndSite_offset, # 继承父级的偏移，或者根据需要处理
+                                "channels": [],    # End Site 没有通道
+                                "parent": None,
+                                "children": [],
+                                "data_index": None,
+                                "is_end_site": True
+                            }
 
             if offset is None:
                 raise ValueError(f"解析错误：在关节 '{name}' 块中未找到 OFFSET。")
@@ -50,10 +73,15 @@ def parse_bvh(file_path):
                 "children": [],
                 "data_index": None
             }
-            print(f"DEBUG: Parsed Joint '{name}' with {len(channels)} channels.")
+            # print(f"DEBUG: Parsed Joint '{name}' with {len(channels)} channels.")
+
+
+                
+
 
     # 2. 建立层级关系
     parent_map = {
+        # "child_joint_name": "parent_joint_name"
         "RightLeg": "RightUpLeg",
         "RightFoot": "RightLeg",
         "LeftLeg": "LeftUpLeg",
@@ -63,16 +91,22 @@ def parse_bvh(file_path):
         "LeftForeArm": "LeftArm",
         "LeftHand": "LeftForeArm",
         "Spine": "Hips",
-        "Neck": "Spine",
-        "Head": "Neck",
+        "Neck": "Spine3",
         "RightUpLeg": "Hips",
         "LeftUpLeg": "Hips",
         "Spine3": "Spine",
-        "RightArm": "Spine",
-        "LeftArm": "Spine",
+        "RightArm": "Spine3",
+        "LeftArm": "Spine3",
+        "LeftFoot_EndSite": "LeftFoot",
+        "RightFoot_EndSite": "RightFoot",
+        "LeftHand_EndSite": "LeftHand",
+        "RightHand_EndSite": "RightHand",
+        "Neck_EndSite": "Neck",
+
     }
 
     for name, j in joint_map.items():
+        # print(name)
         parent_name = parent_map.get(name)
         if parent_name and parent_name in joint_map:
             j["parent"] = joint_map[parent_name]
