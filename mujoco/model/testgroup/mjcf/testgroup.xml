@@ -9,11 +9,10 @@
     <mesh name="base_link" content_type="model/stl" file="D:\android_manager\mujoco\model\testgroup\meshes\base_link.STL"/>
     <mesh name="roller1_link" content_type="model/stl" file="D:\android_manager\mujoco\model\testgroup\meshes\roller1_link.STL"/>
   </asset>
-
+     <!-- 默认damping 摩擦力 frictionloss  ，默认 actuatorfrcrange 扭力 -->
   <default>
-    <!-- 默认damping 摩擦力 ，默认 actuatorfrcrange 扭力 -->
-    <joint damping=".03" actuatorfrcrange="-0.5 0.5"/>
-
+    <joint damping="0.01" frictionloss="0" range="-3.14 3.14" type="hinge"  />
+    <!-- <joint damping="0" range="-3.14 3.14" type="hinge" stiffness="0" damping="0" frictionloss="0"/> -->
   </default>
   <worldbody>
 
@@ -21,25 +20,61 @@
 
     <body name="base_link" pos="0 0 0.64" quat="0 0.7071 0.7071 0">
       <inertial pos="-0.056985 0.2 0" quat="0 0.707107 0 0.707107" mass="0.32861" diaginertia="0.000401687 0.000387927 2.32267e-05"/>
-      <joint name="floating_base_joint" type="free"/>
+      <!-- 自由活动的关节 如果底座需要固定的化 就不要定义 joint ，机器人的化需要定义一个freejoint -->
+      <!-- <joint name="floating_base_joint" type="free"/> -->
       <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="1 1 1 1" density="0" mesh="base_link"/>
-      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" rgba="1 1 1 1" mesh="base_link"/>
+      <!-- <geom pos="0 0 0" quat="1 0 0 0" type="mesh" rgba="1 1 1 1" mesh="base_link"/> -->
       <body name="roller1_link" pos="-0.25 0.2 0.05">
-        <inertial pos="-0.16993 -0.0023717 0.05" quat="-0.00493435 0.70709 0.00493435 0.70709" mass="0.37322" diaginertia="0.000101658 9.78227e-05 3.08429e-05"/>
-        <joint name="roller1_joint" range="-1 1" actuatorfrcrange="-200 200"/>
+        <inertial pos="-0.16993 -0.0023717 0.05" quat="-0.00493435 0.70709 0.00493435 0.70709" mass="0.1" diaginertia="0.000101658 9.78227e-05 3.08429e-05"/>
+        <!-- <joint name="roller1_joint"  力控！range="-1 1" /> -->
+        <joint name="roller1_joint" range="-3.14 3.14"/>
         <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="1 1 1 1" density="0" mesh="roller1_link"/>
-        <geom pos="0 0 0" quat="1 0 0 0" type="mesh" rgba="1 1 1 1" mesh="roller1_link"/>
+        <!-- <geom pos="0 0 0" quat="1 0 0 0" type="mesh" rgba="1 1 1 1" mesh="roller1_link"/> -->
       </body>
     </body>
+
+
+    <body name="base_link2" pos="1 0 0.64" quat="0 0.7071 0.7071 0">
+      <inertial pos="-0.056985 0.2 0" quat="0 0.707107 0 0.707107" mass="0.32861" diaginertia="0.000401687 0.000387927 2.32267e-05"/>
+      <!-- 自由活动的关节 如果底座需要固定的化 就不要定义 joint ，机器人的化需要定义一个freejoint -->
+      <!-- <joint name="floating_base_joint" type="free"/> -->
+      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="1 1 1 1" density="0" mesh="base_link"/>
+      <body name="roller2_link" pos="-0.25 0.2 0.05">
+        <!-- <inertial pos="-0.16993 -0.0023717 0.05" quat="-0.00493435 0.70709 0.00493435 0.70709" mass="0.01" diaginertia="0.000101658 9.78227e-05 3.08429e-05"/> -->
+        <inertial pos="-0.16993 -0.0023717 0.05" quat="-0.00493435 0.70709 0.00493435 0.70709" mass="0.01" diaginertia="0.000101658 9.78227e-05 3.08429e-05"/>
+        <!-- <joint name="roller1_joint"  力控！range="-1 1" /> -->
+        <joint name="roller2_joint" range="-3.14 3.14"  />
+        <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="1 1 1 1" density="0" mesh="roller1_link"/>
+      </body>
+    </body>
+
+    <body name="base_link3" pos="-1 0 0.64" quat="0 0.7071 0.7071 0">
+      <inertial pos="-0.056985 0.2 0" quat="0 0.707107 0 0.707107" mass="0.32861" diaginertia="0.000401687 0.000387927 2.32267e-05"/>
+      <!-- 自由活动的关节 如果底座需要固定的化 就不要定义 joint ，机器人的化需要定义一个freejoint -->
+      <!-- <joint name="floating_base_joint" type="free"/> -->
+      <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="1 1 1 1" density="0" mesh="base_link"/>
+      <body name="roller3_link" pos="-0.25 0.2 0.05">
+        <!-- <inertial pos="-0.16993 -0.0023717 0.05" quat="-0.00493435 0.70709 0.00493435 0.70709" mass="0.01" diaginertia="0.000101658 9.78227e-05 3.08429e-05"/> -->
+        <inertial pos="-0.16993 -0.0023717 0.05" quat="-0.00493435 0.70709 0.00493435 0.70709" mass="0.01" diaginertia="0.000101658 9.78227e-05 3.08429e-05"/>
+        <!-- <joint name="roller1_joint"  力控！range="-1 1" /> -->
+        <joint name="roller3_joint" range="-3.14 3.14"  />
+        <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="1 1 1 1" density="0" mesh="roller1_link"/>
+      </body>
+    </body>
+
   </worldbody>
+
   <actuator>
-      <!-- 为所有 1 个关节建立独立的电机驱动 -->
-      <motor name="right_leg_roll_motor" joint="roller1_joint" ctrlrange="-1 1"/>
+      <!-- 为所有 1 个关节建立独立的力控！ ctrlrange="-5 5" 扭力-->
+      <motor name="motor_leg_roll_motor" joint="roller1_joint" ctrlrange="-1 1"/>
+       <!-- 为所有 1 个关节建立独立的位置控制 弧度 ctrlrange="-5 5" 扭力-->
+      <position name="postion_right_leg_roll" joint="roller2_joint" ctrlrange="-3.14 3.14"/>
   </actuator>
 
-  <sensor>
-      <!-- 为所有 1 个关节建立独立的力/位置传感器反馈 -->
+<!-- 为所有 1 个关节建立独立的力/位置传感器反馈 -->
+  <!-- <sensor>
+      
       <jointactuatorfrc name="right_leg_roll_motor_sensor" joint="roller1_joint"/>
-  </sensor>
+  </sensor> -->
 
 </mujoco>

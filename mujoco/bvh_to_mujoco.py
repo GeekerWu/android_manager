@@ -5,28 +5,40 @@ import mujoco.viewer
 from bvh_parser import parse_bvh
 
 # --- 1. 配置层 (Configuration) ---
-BVH_PATH = "bvhsource/alpha_pose_kunkun_cut.bvh"
-MODEL_PATH = "D:/android_manager/mujoco/model/robot_structure_real_size/mjcf/robot_structure_real_size.xml"
+# BVH_PATH = "bvhsource/alpha_pose_kunkun_cut.bvh"
+# BVH_PATH = "bvhsource/alpha_pose_kunkun_cut_single.bvh"
+BVH_PATH = "bvhsource/alpha_pose_walk.bvh"
+# MODEL_PATH = "D:/android_manager/mujoco/model/robot_structure_real_size/mjcf/robot_structure_real_size.xml"
+MODEL_PATH = "D:/android_manager/mujoco/model/robot_structure_real_size/mjcf/robot_structure_real_size_zero.xml"
+# MODEL_PATH = "D:/android_manager/mujoco/tuning/tuning_model.xml"
 
-# 初始映射：ACTUATOR_name -> (BVH_joint_name, channel_index)
+# 初始映射：ACTUATOR_name -> (BVH_joint_name, channel_index（Zrotation 0，Xrotation 1，Yrotation 2）,gain(0-1),sign(1,-1))
+print("正在建立驱动器到BVH关节的映射...")
+print("ACTUATOR_name -> (BVH_joint_name, channel_index（Zrotation：0，Xrotation：1，Yrotation：2）,gain(range：0-1),sign(case：1,-1))")
 ACTUATOR_TO_BVH_MAPPING = {
-    "right_leg_roll":    ("RightUpLeg", 0),
-    "right_leg_up":      ("RightUpLeg", 1),
-    "right_leg_outside": ("RightUpLeg", 2),
-    "right_knee":        ("RightLeg", 0),
-    "right_lowerleg":    ("RightLeg", 1),
-    "right_ankle_roll":  ("RightFoot", 0),
-    "right_foot":        ("RightFoot", 1),
-    "left_leg_roll":     ("LeftUpLeg", 0),
-    "left_leg_up":       ("LeftUpLeg", 1),
-    "left_leg_outside":  ("LeftUpLeg", 2),
-    "left_knee":         ("LeftLeg", 0),
-    "left_lowerleg":     ("LeftLeg", 1),
-    "left_ankle_roll":   ("LeftFoot", 0),
-    "left_foot":         ("LeftFoot", 1),
+    "right_leg_roll":    ("RightUpLeg", 0,1,1),
+    "right_leg_up":      ("RightUpLeg", 1,1,1),
+    "right_leg_outside": ("RightUpLeg", 2,1,1),
+    "right_knee":        ("RightLeg",1,1,-1),
+    "right_lowerleg":    ("RightLeg",2,1,1),
+    "right_ankle_roll":  ("RightFoot", 2,1,-1),
+    "right_foot":        ("RightFoot", 1,1,-1),
+    "left_leg_roll":     ("LeftUpLeg", 0,1,1),
+    "left_leg_up":       ("LeftUpLeg", 1,1,1),
+    "left_leg_outside":  ("LeftUpLeg", 2,1,-1),
+    "left_knee":         ("LeftLeg", 1,1,1),
+    "left_lowerleg":     ("LeftLeg", 2,1,-1),
+    "left_ankle_roll":   ("LeftFoot", 2,1,-1),
+    "left_foot":         ("LeftFoot", 1,1,1),
 }
 
 UNIT_CONVERSION = np.pi / 180.0
+
+def run_simulation(model, data,viewer):
+    mujoco.mj_step(model, data)
+    viewer.sync()
+    time.sleep(0.001)
+    return data
 
 def main():
     # --- 2. 数据加载与初始化 ---
@@ -39,42 +51,136 @@ def main():
     # 最终我们要得到一个：actuator_index -> (motion_data_start_index, channel_index) 的映射
     # print( model.actuator().type)
     actuator_names = [model.actuator(i).name for i in range(model.nactuator)]
+    # print(f"模型中共有 {len(actuator_names)} 个驱动器 (Actuators): {actuator_names}")
 
     # 最终的执行链条：actuator_index -> (start_idx, channel_idx)
     final_chain = []
+    
+
+    # print(f"Type of model.joint: {type(model.joint)}")
+    # print(f"Content of model.joint: {model.joint}")
+    # 使用 model.nj 获取总关节数量，然后通过索引获取每一个 joint
+
+    joint_names = [model.joint(i).name for i in range(model.njnt)]
+    # print(f"模型中共有 {len(joint_names)} 个关节 (Joints): {joint_names}")
+
+    joint_qpos_map = {}
+    for i in range(model.njnt):
+        j = model.joint(i)
+        # print(f"Joint {i}: {j}")
+        # print(f"Joint {i}: name={j.name}, qpos_idx={j.qpos_idx}")
+        if j.name != '':  # 依然保留过滤空名字的逻辑
+            joint_qpos_map[j.name] = j.qposadr[0].item()
+            # print(f"Joint {i}: name={j.name}, qpos_idx={j.qposadr[0]}")
+   
+    # print(f"成功通过索引加载 {len(joint_qpos_map)} 个有效关节的 qpos 索引。")
+    # print("模型中可用的关节名称如下：")
+    # print(list(joint_qpos_map.keys()))
 
     for i, act_name in enumerate(actuator_names):
         if act_name in ACTUATOR_TO_BVH_MAPPING:
-            bvh_joint_name, chan_idx = ACTUATOR_TO_BVH_MAPPING[act_name]
+            bvh_joint_name,chan_idx, gain, sign= ACTUATOR_TO_BVH_MAPPING[act_name]
+            mujoco_joint_name = act_name+"_joint"  # 假设你的 actuator 名称和 joint 名称有规律可循
             if bvh_joint_name in joint_map:
                 # 这里完成了你说的：
                 # 1. 根据配置映射得到 joint_map 中的 joint_obj
                 # 2. 从 joint_obj 获取 motion_data_index
                 start_idx = joint_map[bvh_joint_name]["data_index"]
+
+                # 3. 获取 qpos_idx
+                # print(f"正在查找mujoco关节 '{mujoco_joint_name}' 的 qpos 索引...")
+                qpos_idx = joint_qpos_map.get(mujoco_joint_name, -1)
+                # print(f"Actuator '{act_name}' 映射到 BVH 关节 '{bvh_joint_name}'，motion_data_index: {start_idx}, channel_index: {chan_idx}, qpos_idx: {qpos_idx}, gain: {gain}, sign: {sign}")
                 final_chain.append({
                     "act_idx": i,
                     "start_idx": start_idx,
-                    "chan_idx": chan_idx
+                    "chan_idx": chan_idx,
+                    "gain": gain,
+                    "sign": sign,
+                    "qpos_idx": qpos_idx,  # <--- 这一步就完成了所有工作
+                    "joint_name": mujoco_joint_name # <--- 把名字存进去
                 })
 
-    print(f"已建立 {len(final_chain)} 条完整的控制链条。")
+    # print(f"已建立 {len(final_chain)} 条完整的控制链条。")
 
-    # --- 4. 仿真循环 ---
+
+
+
+    # --- 仿真循环 ---
+          # --- 仿真循环 ---
     with mujoco.viewer.launch_passive(model, data) as viewer:
-        for f in range(len(motion_data)):
-            # 这里就是你说的最终下发逻辑
-            for chain in final_chain:
-                # A. 根据 motion_data_index 获取转动角度
-                raw_angle = motion_data[f][chain["start_idx"] + chain["chan_idx"]]
+       while viewer.is_running():
+            for f in range(len(motion_data)):
+            # for f in range(1):
+                print(f"正在处理第 {f} 帧...")
+                # 1. 首先，计算这一帧所有关节的目标位置
+                # 我们用一个列表来存储，因为 final_chain 的顺序是固定的
+                frame_targets = []
+                # print(len(final_chain))
+                for chain in final_chain:
+                    raw_angle = motion_data[f][chain["start_idx"] + chain["chan_idx"]]
+                    # print(f"第 {f} 帧，关节 '{actuator_names[chain['act_idx']]}' 的原始角度: {raw_angle:.6f} 度")
+                    target_pos = (raw_angle * UNIT_CONVERSION) * chain["gain"] * chain["sign"]
+                    
+                    # data.ctrl[chain["act_idx"]] = target_pos
+                    frame_targets.append(target_pos)
+                           
+                
+                
+                # 2. 进入同步循环：只要有任何一个关节没到位，就一直物理步进
+                steps_count = 0
+                max_steps = 100  # 安全阀
+                check_step = 0  # 检查步长
+                activate_list=[
+                                0,1,2,3
+                                ,4,5,6
+                                ,7,8,9,10
+                                ,11,12,13
+                               ] # 激活的关节索引列表
+                while True:
+                    all_reached = True
+                    
+                    # 检查所有关节是否达标
+                    for i, chain in enumerate(final_chain):
+                        current_pos = data.qpos[chain["qpos_idx"]]
+                        target_pos = frame_targets[i] # 这里用索引 i 来匹配对应的目标值
+                        if i in activate_list:
+                        # 360度 约为 6.283185307179586，0.02弧度约为1.146度，足够精确 将偏差调整为 1度角度 约为0.01745弧度
+                            if abs(current_pos - target_pos) > 0.04:
+                                check_step += 1
+                                if check_step == 200:
+                                    print(f"第 {f} 帧，驱动器 '{actuator_names[chain['act_idx']]}' (关节 '{chain['joint_name']}') 未到位 第 {i} 个关节: 当前 {current_pos:.6f}, 目标 {target_pos:.6f} ,插值 {abs(current_pos - target_pos)}")
+                                    check_step=0
+                                all_reached = False
+                                break
+                            else:
+                                check_step += 1
+                                if check_step == 200:
+                                    # print(f"第 {f} 帧，第 {i} 个关节已到位: 当前 {current_pos:.6f}, 目标 {target_pos:.6f}")
+                                    check_step=0
+                                # print(f"第 {f} 帧，第 {i} 个关节已到位: 当前 {current_pos:.6f}, 目标 {target_pos:.6f}")                            
+                                pass
+                    if all_reached :
+                        # print(f"第 {f} 帧所有关节已到位，执行了 {steps_count} 步物理步进。")
+                        steps_count = 0
+                        break
+                    if steps_count >= max_steps:
+                        print(f"第 {f} 帧未能在 {max_steps} 步内到位，强制退出同步循环。")
+                        break
 
-                # B. 转换成弧度 (你的第三步)
-                target_radian = raw_angle * UNIT_CONVERSION
-
-                # C. 下发到对应的 actuator_index (你的最后一步)
-                # 这里不需要任何额外的角度计算，因为所有转换逻辑都在“链条”里处理好了
-                data.ctrl[chain["act_idx"]] = target_radian
-
-            # 物理步进
+                    # 【核心下发】每一步都更新下一次目标位置
+                    for i, chain in enumerate(final_chain):
+                        if i in activate_list:
+                            # print(f"第 {f} 帧，i :'{i}'驱动器 '{actuator_names[chain['act_idx']]}' (关节 '{chain['joint_name']}') 下发目标位置: {frame_targets[i]:.6f}")
+                            data.ctrl[chain["act_idx"]] = frame_targets[i]
+                    steps_count += 1
+                    # 执行物理步进
+                    mujoco.mj_step(model, data)
+                    viewer.sync()
+                    time.sleep(0.001) 
+                print(f"处理完成 {f} 帧...0.001秒后继续下一帧")
+                # time.sleep(0.001)  # 让系统有时间处理
+                
             mujoco.mj_step(model, data)
             viewer.sync()
             time.sleep(0.001)

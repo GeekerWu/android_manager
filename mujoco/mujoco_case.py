@@ -42,9 +42,9 @@ def main():
 
             # 5. 更新渲染
             viewer.sync()
-            
+            print('data.qpos',data.qpos)  # 打印当前所有关节的角度，方便调试
             # 控制每秒的刷新频率
-            time.sleep(0.001)
+            time.sleep(0.1)
 
 if __name__ == "__main__":
     main()

@@ -198,5 +198,6 @@ if __name__ == "__main__":
         print(f"根节点: {root['name']}")
         print(f"总帧数: {len(motion_data)}")
         print(f"总关节数: {len(joint_map)}")
+        # print(f"datasample (第一帧) \nroot: {next(iter(root))}\njoint_map: {next(iter(joint_map.items()))}\nmotion data: {motion_data[0] if motion_data else '无数据'}")
     except Exception as e:
         print(f"❌ 解析失败！\n错误信息: {e}")
