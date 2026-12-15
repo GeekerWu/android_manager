@@ -7,7 +7,8 @@ from bvh_parser import parse_bvh
 # --- 1. 配置层 (Configuration) ---
 # BVH_PATH = "bvhsource/alpha_pose_kunkun_cut.bvh"
 # BVH_PATH = "bvhsource/alpha_pose_kunkun_cut_single.bvh"
-BVH_PATH = "bvhsource/alpha_pose_walk.bvh"
+# BVH_PATH = "bvhsource/alpha_pose_walk.bvh"
+BVH_PATH = "D:/android_manager/video_to_bvh/outputs/outputvideo/alpha_pose_test/bvh/alpha_pose_test.bvh"
 # MODEL_PATH = "D:/android_manager/mujoco/model/robot_structure_real_size/mjcf/robot_structure_real_size.xml"
 MODEL_PATH = "D:/android_manager/mujoco/model/robot_structure_real_size/mjcf/robot_structure_real_size_zero.xml"
 # MODEL_PATH = "D:/android_manager/mujoco/tuning/tuning_model.xml"
@@ -110,7 +111,8 @@ def main():
           # --- 仿真循环 ---
     with mujoco.viewer.launch_passive(model, data) as viewer:
        while viewer.is_running():
-            for f in range(len(motion_data)):
+            # for f in range(len(motion_data)):
+            for f in range(57,100):
             # for f in range(1):
                 print(f"正在处理第 {f} 帧...")
                 # 1. 首先，计算这一帧所有关节的目标位置
@@ -129,7 +131,7 @@ def main():
                 
                 # 2. 进入同步循环：只要有任何一个关节没到位，就一直物理步进
                 steps_count = 0
-                max_steps = 100  # 安全阀
+                max_steps = 1000  # 安全阀
                 check_step = 0  # 检查步长
                 activate_list=[
                                 0,1,2,3
@@ -179,7 +181,7 @@ def main():
                     viewer.sync()
                     time.sleep(0.001) 
                 print(f"处理完成 {f} 帧...0.001秒后继续下一帧")
-                # time.sleep(0.001)  # 让系统有时间处理
+                time.sleep(0.01)  # 让系统有时间处理
                 
             mujoco.mj_step(model, data)
             viewer.sync()

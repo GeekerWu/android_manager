@@ -114,3 +114,26 @@ kpt2pose/onnxruntime/test_img/
 *.mjs
 
 /esp32c3/
+
+# 1. 忽略 outputs 文件夹下的所有内容
+video_to_bvh/outputs/*
+
+# 2. 关键点：允许 inputvideo 文件夹本身（这样 Git 才会进入这个目录）
+!video_to_bvh/outputs/inputvideo/
+
+# 3. 再次忽略 inputvideo 文件夹下的所有内容
+video_to_bvh/outputs/inputvideo/*
+
+# 4. 最后才允许那个特定的文件
+!video_to_bvh/outputs/inputvideo/kunkun_cut.mp4
+
+# --- 补充一些常见的深度学习二进制格式 ---
+*.npy
+*.npz
+*.joblib
+*.pb
+*.h5
+# ---模型文件
+video_to_bvh/checkpoint/*
+*.caffemodel
+*.weights
