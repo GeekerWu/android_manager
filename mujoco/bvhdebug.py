@@ -13,7 +13,8 @@ def debug_bvh_parser(file_path):
         if "JOINT" in line:
             name = line.split()[-1]
             # 检查接下来的几行
-            for j in range(i+1, min(i+6, len(lines))):
+            # for j in range(i+1, min(i+6, len(lines))):
+            for j in range(i+1, len(lines)):
                 if "OFFSET" in lines[j]:
                     found_offsets += 1
                     parts = lines[j].strip().split()
@@ -22,8 +23,8 @@ def debug_bvh_parser(file_path):
                     print(f"  -> 解析出的数值: {parts[1:4]}")
                     break
             joint_count += 1
-            if joint_count > 5: # 只打印前5个，防止刷屏
-                print("... (仅显示前5个关节) ...")
+            if joint_count > 50: # 只打印前5个，防止刷屏
+                print("... (仅显示前50个关节) ...")
                 break
 
     print("-" * 30)

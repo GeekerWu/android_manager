@@ -188,7 +188,8 @@ def parse_bvh(file_path):
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description="BVH Parser Test")
-    parser.add_argument("file", nargs="?", default="bvhsource/alpha_pose_kunkun_cut.bvh", help="Path to the BVH file")
+    # parser.add_argument("file", nargs="?", default="bvhsource/alpha_pose_kunkun_cut.bvh", help="Path to the BVH file")
+    parser.add_argument("file", nargs="?", default="bvhsource/Untitled.bvh", help="Path to the BVH file")
     args = parser.parse_args()
 
     print(f"--- 开始解析文件: {args.file} ---")
