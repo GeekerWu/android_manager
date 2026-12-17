@@ -2,7 +2,10 @@
   <compiler angle="radian" meshdir="../meshes/" autolimits="true" eulerseq="zyx"/>
 
   <asset>
-    <texture name="grid" type="2d" builtin="checker" width="512" height="512" rgb1=".1 .2 .3" rgb2=".2 .3 .4"/>
+    <!-- 1. 定义纹理（指向你下载的图片路径） -->
+    <texture type="skybox" file="HdrSkyMorning004_JPG_1K_cube.png"/>
+    <!-- <texture type="skybox" builtin="gradient" rgb1="1 1 1" rgb2=".6 .8 1" width="256" height="256"/> -->
+    <texture name="grid" type="2d" builtin="checker" width="512" height="512" rgb1="1 1 1" rgb2=".2 .3 .4"/>
     <material name="grid" texture="grid" texrepeat="1 1" texuniform="true" reflectance=".2"/>
 
     <mesh name="base_link" content_type="model/stl" file="../meshes/base_link.STL"/>
@@ -43,50 +46,56 @@
   </asset>
 
   <default>
-    <joint damping="5" frictionloss="0.1" range="-1.5708 1.5708" type="hinge"  />
+    <joint damping="10" frictionloss="1" range="-3.1416 3.1416" type="hinge"  />
     <!-- <position kp="100" kv="50"/> -->
     <!-- <joint damping="0" range="-3.14 3.14" type="hinge" stiffness="0" damping="0" frictionloss="0"/> -->
   </default>
   <option gravity="0 0 -9.81" />
+  <!-- <option gravity="0 0 0" /> -->
 
   <worldbody>
-    <geom type="plane" size="3 3 .01" material="grid"/>  
+    <light name="sun" type="directional" pos="0 0 5" dir="5 6 7" diffuse="0.5 0.6 0.7"/>
+    
+    <!-- 2. 定义天空盒 -->
+    <!-- <skybox name="my_sky" map="sky_tex"/> -->
+    <geom type="plane" size="30 30 .01" material="grid"/>  
     <body name="base_link" pos="0 0 0.63">
+    <inertial pos="0 0 0.02" quat="0.5 0.5 0.5 0.5" mass="0.3" diaginertia="0.1 0.1 0.1"/>
     <freejoint/>
       <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="base_link"/>
       <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="base_link"/>
       <body name="right_leg_roll_Link" pos="-0.075 0.0129586 -0.0175551" quat="0.866025 0.5 0 0">
-        <inertial pos="0 -0.0343883 -0.00365093" quat="0.548413 0.446366 -0.446366 0.548413" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+        <inertial pos="0 -0.0343883 -0.00365093" quat="0.548413 0.446366 -0.446366 0.548413" mass="0.3" diaginertia="0.1 0.1 0.1"/>
         <joint name="right_leg_roll_joint" range="-1.5708 1.5708"/>
         <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="right_leg_roll_Link"/>
         <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="right_leg_roll_Link"/>
         <body name="right_leg_up_Link" pos="-0.02 -0.05 0" quat="0.683013 0.183013 0.683013 0.183013">
-          <inertial pos="0 -0.0406334 -0.000999476" quat="0.823187 0.567771 0 0" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+          <inertial pos="0 -0.0406334 -0.000999476" quat="0.823187 0.567771 0 0" mass="0.3" diaginertia="0.1 0.1 0.1"/>
           <joint name="right_leg_up_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
           <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="right_leg_up_Link"/>
           <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="right_leg_up_Link"/>
           <body name="right_leg_outside_Link" pos="0 -0.075 0.02" quat="0.5 0.5 0.5 -0.5">
-            <inertial pos="0 -0.0236303 0.0850271" quat="0.999855 0.0170236 0 0" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+            <inertial pos="0 -0.0236303 0.0850271" quat="0.999855 0.0170236 0 0" mass="0.3" diaginertia="0.1 0.1 0.1"/>
             <joint name="right_leg_outside_joint" range="-1.5708 1.5708"/>
             <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="right_leg_outside_Link"/>
             <geom type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="right_leg_outside_Link"/>
             <body name="right_knee_Link" pos="0.01 0 0.170318" quat="0.5 -0.5 -0.5 0.5">
-              <inertial pos="0 -0.0140214 -0.0012356" quat="0.951823 0.306647 0 0" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+              <inertial pos="0 -0.0140214 -0.0012356" quat="0.951823 0.306647 0 0" mass="0.3" diaginertia="0.1 0.1 0.1"/>
               <joint name="right_knee_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
               <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="right_knee_Link"/>
               <geom type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="right_knee_Link"/>
               <body name="right_lowerleg_Link" pos="0 -0.03 0.01" quat="0.5 0.5 0.5 -0.5">
-                <inertial pos="0 -0.0262441 0.0958178" quat="0.70665 0.0254067 -0.0254067 0.70665" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+                <inertial pos="0 -0.0262441 0.0958178" quat="0.70665 0.0254067 -0.0254067 0.70665" mass="0.3" diaginertia="0.1 0.1 0.1"/>
                 <joint name="right_lowerleg_joint" range="-1.5708 1.5708"/>
                 <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="right_lowerleg_Link"/>
                 <geom type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="right_lowerleg_Link"/>
                 <body name="right_ankle_Link" pos="0 -0.02 0.21" quat="0 0 -0.707107 0.707107">
-                  <inertial pos="9.44836e-10 0 -0.02" quat="1 -1.53974e-07 0 -2.17183e-06" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+                  <inertial pos="9.44836e-10 0 -0.02" quat="1 -1.53974e-07 0 -2.17183e-06" mass="0.3" diaginertia="0.1 0.1 0.1"/>
                   <joint name="right_ankle_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
                   <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="right_ankle_Link"/>
                   <geom type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="right_ankle_Link"/>
                   <body name="right_foot_Link" pos="-0.015 0 -0.02" quat="0.707107 0 0.707107 0">
-                    <inertial pos="-0.0134084 -0.0252833 -0.00307751" quat="-0.0429082 0.69986 0.295424 0.648906" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+                    <inertial pos="-0.0134084 -0.0252833 -0.00307751" quat="-0.0429082 0.69986 0.295424 0.648906" mass="0.3" diaginertia="0.1 0.1 0.1"/>
                     <joint name="right_foot_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
                     <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="right_foot_Link"/>
                     <geom pos="0 0 0" quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="right_foot_Link"/>
@@ -98,37 +107,37 @@
         </body>
       </body>
       <body name="left_leg_roll_Link" pos="0.075 0.0129586 -0.0175551" quat="0.866025 0.5 0 0">
-        <inertial pos="0 -0.0343883 -0.00365093" quat="0.548413 0.446366 -0.446366 0.548413" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+        <inertial pos="0 -0.0343883 -0.00365093" quat="0.548413 0.446366 -0.446366 0.548413" mass="0.3" diaginertia="0.1 0.1 0.1"/>
         <joint name="left_leg_roll_joint" range="-1.5708 1.5708"/>
         <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="left_leg_roll_Link"/>
         <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="left_leg_roll_Link"/>
         <body name="left_leg_up_Link" pos="0.02 -0.05 0" quat="0.683013 0.183013 -0.683013 -0.183013">
-          <inertial pos="0 -0.0406334 -0.000999476" quat="0.823187 0.567771 0 0" mass="0.1" diaginertia="0.1 0.1 0.1"/>
-          <joint name="left_leg_up_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
+          <inertial pos="0 -0.0406334 -0.000999476" quat="0.823187 0.567771 0 0" mass="0.3" diaginertia="0.1 0.1 0.1"/>
+          <joint name="left_leg_up_joint" range="-1.5708 1.5708" axis="0 0 1"/>
           <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="left_leg_up_Link"/>
           <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="left_leg_up_Link"/>
           <body name="left_leg_outside_Link" pos="0 -0.075 0.02" quat="0.5 0.5 -0.5 0.5">
-            <inertial pos="0 -0.0236303 0.0850271" quat="0.999855 0.0170236 0 0" mass="0.1" diaginertia="0.1 0.1 0.1"/>
-            <joint name="left_leg_outside_joint" range="-1.5708 1.5708"/>
+            <inertial pos="0 -0.0236303 0.0850271" quat="0.999855 0.0170236 0 0" mass="0.3" diaginertia="0.1 0.1 0.1"/>
+            <joint name="left_leg_outside_joint" range="-1.5708 1.5708" axis="0 0 1"/>
             <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="left_leg_outside_Link"/>
             <geom type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="left_leg_outside_Link"/>
             <body name="left_knee_Link" pos="-0.01 0 0.170318" quat="0.5 -0.5 0.5 -0.5">
-              <inertial pos="0 -0.0140214 -0.0012356" quat="0.951823 0.306647 0 0" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+              <inertial pos="0 -0.0140214 -0.0012356" quat="0.951823 0.306647 0 0" mass="0.3" diaginertia="0.1 0.1 0.1"/>
               <joint name="left_knee_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
               <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="left_knee_Link"/>
               <geom type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="left_knee_Link"/>
               <body name="left_lowerleg_Link" pos="0 -0.03 0.01" quat="0.5 0.5 -0.5 0.5">
-                <inertial pos="0 -0.0262441 0.0958178" quat="0.70665 0.0254067 -0.0254067 0.70665" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+                <inertial pos="0 -0.0262441 0.0958178" quat="0.70665 0.0254067 -0.0254067 0.70665" mass="0.3" diaginertia="0.1 0.1 0.1"/>
                 <joint name="left_lowerleg_joint" range="-1.5708 1.5708"/>
                 <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="left_lowerleg_Link"/>
                 <geom type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="left_lowerleg_Link"/>
                 <body name="left_ankle_Link" pos="0 -0.02 0.21" quat="0 0 0.707107 -0.707107">
-                  <inertial pos="-9.44836e-10 0 -0.02" quat="1 1.53974e-07 0 -2.17183e-06" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+                  <inertial pos="-9.44836e-10 0 -0.02" quat="1 1.53974e-07 0 -2.17183e-06" mass="0.3" diaginertia="0.1 0.1 0.1"/>
                   <joint name="left_ankle_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
                   <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="left_ankle_Link"/>
                   <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="left_ankle_Link"/>
                   <body name="left_foot_Link" pos="0.015 0 -0.02" quat="0.707107 0 0.707107 0">
-                    <inertial pos="-0.0134084 -0.0252833 0.00307751" quat="-0.295424 0.648906 0.0429082 0.69986" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+                    <inertial pos="-0.0134084 -0.0252833 0.00307751" quat="-0.295424 0.648906 0.0429082 0.69986" mass="0.3" diaginertia="0.1 0.1 0.1"/>
                     <joint name="left_foot_joint" range="-1.5708 1.5708"/>
                     <geom pos="0 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="left_foot_Link"/>
                     <geom pos="0 0 0" quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="left_foot_Link"/>
@@ -140,52 +149,52 @@
         </body>
       </body>
       <body name="lowerbody_up_Link" pos="-0.008 0.00381758 0.0466122" quat="0.5 0.5 0.5 0.5">
-        <inertial pos="6.09067e-10 0 0.008" quat="0.655856 0.264298 0.264298 0.655856" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+        <inertial pos="6.09067e-10 0 0.008" quat="0.655856 0.264298 0.264298 0.655856" mass="0.3" diaginertia="0.1 0.1 0.1"/>
         <joint name="lowerbody_up_joint" range="-1.5708 1.5708"/>
         <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="lowerbody_up_Link"/>
         <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="lowerbody_up_Link"/>
         <body name="lowerbody_roll_Link" pos="0.008 0 0.008" quat="0.707107 0 0.707107 0">
-          <inertial pos="0 0.0350884 -0.0144461" quat="0.630938 0.775833 0 0" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+          <inertial pos="0 0.0350884 -0.0144461" quat="0.630938 0.775833 0 0" mass="0.3" diaginertia="0.1 0.1 0.1"/>
           <joint name="lowerbody_roll_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
           <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="lowerbody_roll_Link"/>
           <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="lowerbody_roll_Link"/>
           <body name="upbody_up_Link" pos="0.008 0.0755 -0.009" quat="0.707107 0 0.707107 0">
-            <inertial pos="-6.09067e-10 0 -0.008" quat="0.657037 0.261346 0.261346 0.657038" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+            <inertial pos="-6.09067e-10 0 -0.008" quat="0.657037 0.261346 0.261346 0.657038" mass="0.3" diaginertia="0.1 0.1 0.1"/>
             <joint name="upbody_up_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
             <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="upbody_up_Link"/>
             <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="upbody_up_Link"/>
             <body name="upbody_roll_Link" pos="-0.008 0 -0.008" quat="0.707107 0 0.707107 0">
-              <inertial pos="0 0.0224006 0.0181737" quat="0.703335 -0.0729409 0.0729409 0.703335" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+              <inertial pos="0 0.0224006 0.0181737" quat="0.703335 -0.0729409 0.0729409 0.703335" mass="0.3" diaginertia="0.1 0.1 0.1"/>
               <joint name="upbody_roll_joint" range="-1.5708 1.5708"/>
               <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="upbody_roll_Link"/>
               <geom type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="upbody_roll_Link"/>
               <body name="upbody_rotation_Link" pos="0 0.027 0.0255" quat="0.707107 -0.707107 0 0">
-                <inertial pos="0 -0.00280635 0.0311257" quat="0.497225 0.502759 -0.502759 0.497225" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+                <inertial pos="0 -0.00280635 0.0311257" quat="0.497225 0.502759 -0.502759 0.497225" mass="0.3" diaginertia="0.1 0.1 0.1"/>
                 <joint name="upbody_rotation_joint" range="-1.5708 1.5708"/>
                 <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="upbody_rotation_Link"/>
                 <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="upbody_rotation_Link"/>
                 <body name="spine3_roll_Link" pos="0 0.043641 0.0570838" quat="0.707107 0.707107 0 0">
-                  <inertial pos="0 0.025326 -0.00119921" quat="0.485589 0.514007 -0.514007 0.485589" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+                  <inertial pos="0 0.025326 -0.00119921" quat="0.485589 0.514007 -0.514007 0.485589" mass="0.3" diaginertia="0.1 0.1 0.1"/>
                   <joint name="spine3_roll_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
                   <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="spine3_roll_Link"/>
                   <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="spine3_roll_Link"/>
                   <body name="neck_roll_Link" pos="0 0.043 0.005" quat="0 0 1 0">
-                    <inertial pos="-6.61595e-10 0 -0.005" quat="0.653282 0.653281 0.270596 -0.2706" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+                    <inertial pos="-6.61595e-10 0 -0.005" quat="0.653282 0.653281 0.270596 -0.2706" mass="0.3" diaginertia="0.1 0.1 0.1"/>
                     <joint name="neck_roll_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
                     <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="neck_roll_Link"/>
                     <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="neck_roll_Link"/>
                     <body name="neck_up_Link" pos="0.005 0 -0.005" quat="0.707107 0 0.707107 0">
-                      <inertial pos="0.00314001 0.0127457 -0.005" quat="0.678357 0.678357 -0.19958 -0.19958" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+                      <inertial pos="0.00314001 0.0127457 -0.005" quat="0.678357 0.678357 -0.19958 -0.19958" mass="0.3" diaginertia="0.1 0.1 0.1"/>
                       <joint name="neck_up_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
                       <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="neck_up_Link"/>
                       <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="neck_up_Link"/>
                       <body name="neck_rotation_Link" pos="0.013 0.02 -0.00328861" quat="0.5 0.5 -0.5 0.5">
-                        <inertial pos="-0.00171139 -0.000525907 -0.0151255" quat="0.999995 0.00327691 -2.66753e-07 -3.03994e-06" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+                        <inertial pos="-0.00171139 -0.000525907 -0.0151255" quat="0.999995 0.00327691 -2.66753e-07 -3.03994e-06" mass="0.3" diaginertia="0.1 0.1 0.1"/>
                         <joint name="neck_rotation_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
                         <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="neck_rotation_Link"/>
                         <geom type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="neck_rotation_Link"/>
                         <body name="head_up_Link" pos="0.00328861 -0.00150001 -0.0265064" quat="0.500001 -0.500001 -0.499999 0.499999">
-                          <inertial pos="-0.00477649 0.0105823 0.005" quat="0.684802 0.684802 0.176199 0.176199" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+                          <inertial pos="-0.00477649 0.0105823 0.005" quat="0.684802 0.684802 0.176199 0.176199" mass="0.3" diaginertia="0.1 0.1 0.1"/>
                           <joint name="head_up_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
                           <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="head_up_Link"/>
                           <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="head_up_Link"/>
@@ -195,27 +204,29 @@
                   </body>
                 </body>
                 <body name="left_shoulder_up_Link" pos="0.0601513 0.0115577 0.0791266" quat="0.477715 0.477716 -0.521334 -0.521332">
-                  <inertial pos="0.0125349 -1.26342e-09 -0.00742845" quat="0.5 0.5 0.5 0.5" mass="0.1" diaginertia="0.1 0.1 0.1"/>
-                  <joint name="left_shoulder_up_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
+                  <inertial pos="0.0125349 -1.26342e-09 -0.00742845" quat="0.5 0.5 0.5 0.5" mass="0.3" diaginertia="0.1 0.1 0.1"/>
+                  <!-- range="-2.5 2.5" -->
+                  <joint name="left_shoulder_up_joint" range="-3.5 3.5" axis="0 0 1"/>
                   <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="left_shoulder_up_Link"/>
                   <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="left_shoulder_up_Link"/>
                   <body name="left_shoulder_roll_Link" pos="0.016 0 -0.021" quat="0.707107 -7.80563e-07 0.707107 -8.51846e-07">
-                    <inertial pos="-1.08769e-10 -0.0247172 -0.00679821" quat="0.400581 0.582696 -0.582696 0.400581" mass="0.1" diaginertia="0.1 0.1 0.1"/>
-                    <joint name="left_shoulder_roll_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
+                    <inertial pos="-1.08769e-10 -0.0247172 -0.00679821" quat="0.400581 0.582696 -0.582696 0.400581" mass="0.3" diaginertia="0.1 0.1 0.1"/>
+                    <!-- <joint name="left_shoulder_roll_joint" range="-1.5708 0.5" axis="0 0 1"/> -->
+                    <joint name="left_shoulder_roll_joint" axis="0 0 1"/>
                     <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="left_shoulder_roll_Link"/>
                     <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="left_shoulder_roll_Link"/>
                     <body name="left_arm_Link" pos="0 -0.04 -0.021" quat="0.706939 -0.706939 0.0154249 0.0154249">
-                      <inertial pos="0.000243231 0.00557111 -0.0456721" quat="0.722213 -0.0140943 0.0147231 0.69137" mass="0.1" diaginertia="0.1 0.1 0.1"/>
-                      <joint name="left_arm_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
+                      <inertial pos="0.000243231 0.00557111 -0.0456721" quat="0.722213 -0.0140943 0.0147231 0.69137" mass="0.3" diaginertia="0.1 0.1 0.1"/>
+                      <joint name="left_arm_joint" axis="0 0 1"/>
                       <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="left_arm_Link"/>
                       <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="left_arm_Link"/>
                       <body name="left_elbow_Link" pos="0.003128 0.00286629 -0.086" quat="0.488974 0.488974 -0.510788 -0.510788">
-                        <inertial pos="0.00111534 -0.0118109 -0.000564311" quat="0.583445 0.443651 -0.44868 0.511324" mass="0.1" diaginertia="0.1 0.1 0.1"/>
-                        <joint name="left_elbow_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
+                        <inertial pos="0.00111534 -0.0118109 -0.000564311" quat="0.583445 0.443651 -0.44868 0.511324" mass="0.3" diaginertia="0.1 0.1 0.1"/>
+                        <joint name="left_elbow_joint" range="0 3.1416" axis="0 0 1"/>
                         <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="left_elbow_Link"/>
                         <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="left_elbow_Link"/>
                         <body name="left_lower_arm_Link" pos="0 -0.024 0.005" quat="0.0308425 -0.0308425 -0.706434 -0.706434">
-                          <inertial pos="0.00683187 0.00390658 -0.0472397" quat="0.982161 0.0125355 -0.0106036 -0.187324" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+                          <inertial pos="0.00683187 0.00390658 -0.0472397" quat="0.982161 0.0125355 -0.0106036 -0.187324" mass="0.3" diaginertia="0.1 0.1 0.1"/>
                           <joint name="left_lower_arm_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
                           <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="left_lower_arm_Link"/>
                           <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="left_lower_arm_Link"/>
@@ -225,27 +236,30 @@
                   </body>
                 </body>
                 <body name="right_shoulder_up_Link" pos="-0.0601513 0.0115577 0.0791266" quat="0.477715 0.477716 0.521334 0.521332">
-                  <inertial pos="-0.0125349 -1.26342e-09 -0.00742845" quat="0.5 0.5 0.5 0.5" mass="0.1" diaginertia="0.1 0.1 0.1"/>
-                  <joint name="right_shoulder_up_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
+                  <inertial pos="-0.0125349 -1.26342e-09 -0.00742845" quat="0.5 0.5 0.5 0.5" mass="0.3" diaginertia="0.1 0.1 0.1"/>
+                  <!-- range="-2.5 2.5" -->
+                  <joint name="right_shoulder_up_joint" range="-3.5 3.5" axis="0 0 -1"/>
                   <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="right_shoulder_up_Link"/>
                   <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="right_shoulder_up_Link"/>
                   <body name="right_shoulder_roll_Link" pos="-0.016 0 -0.021" quat="0.707107 -7.80563e-07 -0.707107 8.51846e-07">
-                    <inertial pos="1.08769e-10 -0.0247172 -0.00679821" quat="0.400581 0.582696 -0.582696 0.400581" mass="0.1" diaginertia="0.1 0.1 0.1"/>
-                    <joint name="right_shoulder_roll_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
+                    <inertial pos="1.08769e-10 -0.0247172 -0.00679821" quat="0.400581 0.582696 -0.582696 0.400581" mass="0.3" diaginertia="0.1 0.1 0.1"/>
+                    <!-- <joint name="right_shoulder_roll_joint" range="-1.5708 1.5708" axis="0 0 -1"/> -->
+                     <joint name="right_shoulder_roll_joint" axis="0 0 1"/>
                     <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="right_shoulder_roll_Link"/>
                     <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="right_shoulder_roll_Link"/>
                     <body name="right_arm_Link" pos="0 -0.04 -0.021" quat="0.706939 -0.706939 -0.0154249 -0.0154249">
-                      <inertial pos="-0.000243231 0.00557111 -0.0456721" quat="0.69137 -0.0147231 0.0140943 0.722213" mass="0.1" diaginertia="0.1 0.1 0.1"/>
-                      <joint name="right_arm_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
+                      <inertial pos="-0.000243231 0.00557111 -0.0456721" quat="0.69137 -0.0147231 0.0140943 0.722213" mass="0.3" diaginertia="0.1 0.1 0.1"/>
+                      <!-- <joint name="right_arm_joint" range="-1.5708 1.5708" axis="0 0 1"/> -->
+                      <joint name="right_arm_joint" axis="0 0 -1"/>
                       <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="right_arm_Link"/>
                       <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="right_arm_Link"/>
                       <body name="right_elbow_Link" pos="-0.003128 0.00286629 -0.086" quat="0.488974 0.488974 0.510788 0.510788">
-                        <inertial pos="-0.00111534 -0.0118109 -0.000564311" quat="0.511324 0.44868 -0.443651 0.583445" mass="0.1" diaginertia="0.1 0.1 0.1"/>
-                        <joint name="right_elbow_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
+                        <inertial pos="-0.00111534 -0.0118109 -0.000564311" quat="0.511324 0.44868 -0.443651 0.583445" mass="0.3" diaginertia="0.1 0.1 0.1"/>
+                        <joint name="right_elbow_joint" range="-3.1416 0" axis="0 0 1"/>
                         <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="right_elbow_Link"/>
                         <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="right_elbow_Link"/>
                         <body name="right_lower_arm_Link" pos="0 -0.024 0.005" quat="0.0308425 -0.0308425 0.706434 0.706434">
-                          <inertial pos="-0.00683187 0.00390658 -0.0472397" quat="0.982161 0.0125355 0.0106036 0.187324" mass="0.1" diaginertia="0.1 0.1 0.1"/>
+                          <inertial pos="-0.00683187 0.00390658 -0.0472397" quat="0.982161 0.0125355 0.0106036 0.187324" mass="0.3" diaginertia="0.1 0.1 0.1"/>
                           <joint name="right_lower_arm_joint" range="-1.5708 1.5708" axis="0 0 -1"/>
                           <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.792157 0.819608 0.933333 1" density="0" mesh="right_lower_arm_Link"/>
                           <geom quat="1 0 0 0" type="mesh" rgba="0.792157 0.819608 0.933333 1" mesh="right_lower_arm_Link"/>
@@ -265,50 +279,54 @@
 
   <actuator>
       <!-- 为所有 14 个关节建立独立的电机驱动 -->
-      <position name="right_leg_roll" joint="right_leg_roll_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
+      <position name="right_leg_roll" joint="right_leg_roll_joint" ctrlrange="-1.5708 1.5708" kp="350" kv="10"/>
       
-      <position name="right_leg_up" joint="right_leg_up_joint" ctrlrange="-1.5708 1.5708" kp="80" kv="10"/>
-      <position name="right_leg_outside" joint="right_leg_outside_joint" ctrlrange="-1.5708 1.5708" kp="80" kv="10"/>
-      <position name="right_knee" joint="right_knee_joint" ctrlrange="-1.5708 1.5708" kp="80" kv="10"/>
-      <position name="right_lowerleg" joint="right_lowerleg_joint" ctrlrange="-1.5708 1.5708" kp="50" kv="10"/>
-      <position name="right_ankle" joint="right_ankle_joint" ctrlrange="-1.5708 1.5708" kp="60" kv="10"/>
-      <position name="right_foot" joint="right_foot_joint" ctrlrange="-1.5708 1.5708" kp="80" kv="10"/>
+      <position name="right_leg_up" joint="right_leg_up_joint" ctrlrange="-1.5708 1.5708" kp="300" kv="10"/>
+      <position name="right_leg_outside" joint="right_leg_outside_joint" ctrlrange="-1.5708 1.5708" kp="280" kv="10"/>
+      <position name="right_knee" joint="right_knee_joint" ctrlrange="-1.5708 1.5708" kp="250" kv="10"/>
+      <position name="right_lowerleg" joint="right_lowerleg_joint" ctrlrange="-1.5708 1.5708" kp="200" kv="10"/>
+      <position name="right_ankle" joint="right_ankle_joint" ctrlrange="-1.5708 1.5708" kp="200" kv="10"/>
+      <position name="right_foot" joint="right_foot_joint" ctrlrange="-1.5708 1.5708" kp="180" kv="10"/>
 
-      <position name="left_leg_roll" joint="left_leg_roll_joint" ctrlrange="-1.5708 1.5708" kp="150"  kv="10"/>
+      <position name="left_leg_roll" joint="left_leg_roll_joint" ctrlrange="-1.5708 1.5708" kp="350"  kv="10"/>
       
-      <position name="left_leg_up" joint="left_leg_up_joint" ctrlrange="-1.5708 1.5708" kp="100" kv="10"/>
-      <position name="left_leg_outside" joint="left_leg_outside_joint" ctrlrange="-1.5708 1.5708" kp="80" kv="10"/>
-      <position name="left_knee" joint="left_knee_joint" ctrlrange="-1.5708 1.5708" kp="100" kv="10"/>
-      <position name="left_lowerleg" joint="left_lowerleg_joint" ctrlrange="-1.5708 1.5708" kp="60" kv="10"/>
-      <position name="left_ankle" joint="left_ankle_joint" ctrlrange="-1.5708 1.5708" kp="50" kv="10"/>
-      <position name="left_foot" joint="left_foot_joint" ctrlrange="-1.5708 1.5708" kp="80" kv="10"/> 
-
-
-      <position name="lowerbody_up" joint="lowerbody_up_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
-      <position name="lowerbody_roll" joint="lowerbody_roll_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
-      <position name="upbody_up" joint="upbody_up_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
-      <position name="upbody_roll" joint="upbody_roll_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
-      <position name="upbody_rotation" joint="upbody_rotation_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
-      
-      <position name="spine3_roll" joint="spine3_roll_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
-      <position name="neck_roll" joint="neck_roll_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
-      <position name="neck_up" joint="neck_up_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
-      <position name="neck_rotation" joint="neck_rotation_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
-      <position name="head_up" joint="head_up_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
+      <position name="left_leg_up" joint="left_leg_up_joint" ctrlrange="-1.5708 1.5708" kp="300" kv="10"/>
+      <position name="left_leg_outside" joint="left_leg_outside_joint" ctrlrange="-1.5708 1.5708" kp="280" kv="10"/>
+      <position name="left_knee" joint="left_knee_joint" ctrlrange="-1.5708 1.5708" kp="250" kv="10"/>
+      <position name="left_lowerleg" joint="left_lowerleg_joint" ctrlrange="-1.5708 1.5708" kp="200" kv="10"/>
+      <position name="left_ankle" joint="left_ankle_joint" ctrlrange="-1.5708 1.5708" kp="200" kv="10"/>
+      <position name="left_foot" joint="left_foot_joint" ctrlrange="-1.5708 1.5708" kp="180" kv="10"/> 
 
 
-      <position name="left_shoulder_up" joint="left_shoulder_up_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
-      <position name="left_shoulder_roll" joint="left_shoulder_roll_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
-      <position name="left_arm" joint="left_arm_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
-      <position name="left_elbow" joint="left_elbow_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
-      <position name="left_lower_arm" joint="left_lower_arm_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
+      <position name="lowerbody_up" joint="lowerbody_up_joint" ctrlrange="-1.5708 1.5708" kp="350" kv="10"/>
+      <position name="lowerbody_roll" joint="lowerbody_roll_joint" ctrlrange="-1.5708 1.5708" kp="320" kv="10"/>
+      <position name="upbody_up" joint="upbody_up_joint" ctrlrange="-1.5708 1.5708" kp="300" kv="10"/>
+      <position name="upbody_roll" joint="upbody_roll_joint" ctrlrange="-1.5708 1.5708" kp="280" kv="10"/>
+      <position name="upbody_rotation" joint="upbody_rotation_joint" ctrlrange="-1.5708 1.5708" kp="250" kv="10"/>
+      
+      <position name="spine3_roll" joint="spine3_roll_joint" ctrlrange="-1.5708 1.5708" kp="250" kv="10"/>
+      <position name="neck_roll" joint="neck_roll_joint" ctrlrange="-1.5708 1.5708" kp="250" kv="10"/>
+      <position name="neck_up" joint="neck_up_joint" ctrlrange="-1.5708 1.5708" kp="250" kv="10"/>
+      <position name="neck_rotation" joint="neck_rotation_joint" ctrlrange="-1.5708 1.5708" kp="250" kv="10"/>
+      <position name="head_up" joint="head_up_joint" ctrlrange="-1.5708 1.5708" kp="250" kv="10"/>
+
+
+      <!-- <position name="left_shoulder_up" joint="left_shoulder_up_joint" ctrlrange="-2.5 2.5" kp="150" kv="10"/> -->
+      <position name="left_shoulder_up" joint="left_shoulder_up_joint" ctrlrange="-3.15 3.15" kp="250" kv="10"/>
+      <!-- <position name="left_shoulder_roll" joint="left_shoulder_roll_joint" ctrlrange="-1.5708 0.5" kp="200" kv="10"/> -->
+      <position name="left_shoulder_roll" joint="left_shoulder_roll_joint" ctrlrange="-3.15 3.15" kp="200" kv="10"/>
+      <position name="left_arm" joint="left_arm_joint" ctrlrange="-1.5708 1.5708" kp="180" kv="10"/>
+      <position name="left_elbow" joint="left_elbow_joint" ctrlrange="0 2.5" kp="150" kv="10"/>
+      <position name="left_lower_arm" joint="left_lower_arm_joint" ctrlrange="-1.5708 1.5708" kp="120" kv="10"/>
       
       
-      <position name="right_shoulder_up" joint="right_shoulder_up_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
-      <position name="right_shoulder_roll" joint="right_shoulder_roll_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
-      <position name="right_arm" joint="right_arm_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
-      <position name="right_elbow" joint="right_elbow_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
-      <position name="right_lower_arm" joint="right_lower_arm_joint" ctrlrange="-1.5708 1.5708" kp="150" kv="10"/>
+      <!-- <position name="right_shoulder_up" joint="right_shoulder_up_joint" ctrlrange="-2.5 2.5" kp="150" kv="10"/> -->
+      <position name="right_shoulder_up" joint="right_shoulder_up_joint" ctrlrange="-3.15 3.15" kp="250" kv="10"/>
+      <!-- <position name="right_shoulder_roll" joint="right_shoulder_roll_joint" ctrlrange="-0.5 1.5708" kp="200" kv="10"/> -->
+      <position name="right_shoulder_roll" joint="right_shoulder_roll_joint" ctrlrange="-3.15 3.15" kp="200" kv="10"/>
+      <position name="right_arm" joint="right_arm_joint" ctrlrange="-1.5708 1.5708" kp="180" kv="10"/>
+      <position name="right_elbow" joint="right_elbow_joint" ctrlrange="-2.5 0" kp="150" kv="10"/>
+      <position name="right_lower_arm" joint="right_lower_arm_joint" ctrlrange="-1.5708 1.5708" kp="120" kv="10"/>
 
     </actuator>
 </mujoco>
