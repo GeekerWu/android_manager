@@ -1,0 +1,7 @@
+{
+    "model_path": "models/rtmposefullbody.onnx",
+    "device": "cpu",
+    "model_input_size": [192, 256],
+    "simcc_split_ratio": 2.0,
+    "confidence_threshold": 0.1
+}

@@ -551,4 +551,5 @@ def main():
 
 
 if __name__ == '__main__':
+     # 启动命令sample：  python webcam.py rtmposefullbody.onnx --camera_index 0
     main()
