@@ -1,88 +1,39 @@
-🚀 流式视频驱动 MuJoCo 仿真系统设计文档
+# 全局 Claude 配置
 
-  1. 项目目标
+## 行为准则
+- 修改代码前先理解整体架构
+- 不要在没有确认的情况下进行大规模重构
+- 每次修改后暂时不需要运行相关测试
 
-  实现从“原始视频流”到“MuJoCo 机器人关节控制”的低延迟、高稳定性实时闭环。
-  - 核心目标：将 video_to_bvh 的离线处理逻辑转化为在线控制逻辑。
-  - 关键指标：
-    - 实时性：视觉处理延迟 $\leq$ 100ms（目标 30-60 FPS）。
-    - 稳定性：消除 3D 推理产生的抖动，确保机器人运动平滑。
-    - 可扩展性：支持后续轻松加入手部和面部模块。
+## 代码风格
+- 优先使用函数式编程
+- 变量命名使用 camelCase（JS/TS），snake_case（Python）
+- 注释使用英文，代码使用英文
 
-  2. 系统架构图 (Data Flow)
+## 多项目工作规范
+- 工具调用时需要考虑当前系统是windows
+- 在开始任何任务前，先读取项目根目录的 CLAUDE.md 
+- 读取 .claude/context/ 下的上下文文件以了解项目历史
+- 更新 ROADMAP.md 的任务状态（[ ] → [-] → [x]）
+- 当我进入到某一个子项目的文件夹中时，需要再检查一下子文件夹中的CLAUDE.md，它是对当前子文件夹中的子项目的描述
 
-  视频输入流 $\rightarrow$ [视频预处理] $\rightarrow$ [2D 检测模块] $\rightarrow$ [滑动窗口 Buffer] $\rightarrow$ [3D 姿态模型]
-  $\rightarrow$ [骨架映射层] $\rightarrow$ [平滑滤波] $\rightarrow$ [MuJoCo 控制器]
+# 核心架构设计 (STREAMING_PLAN.md 核心内容)
 
-  ---
+## 核心引擎职责划分
+- **vision_engine.py (视觉引擎)**:
+  - 负责**端到端的视觉感知转换**。
+  - 职责：
+    - 2D 关键点检测 (Alphapose)。
+    - **3D 坐标推理**：维护滑动窗口 (Sliding Window) 并利用 `TemporalModel` 将 2D 序列转换为 3D 坐标。
+  - 输出：高精度的 3D 关键点。
 
-  3. 模块详细设计
+- **processor.py (数据处理器)**:
+  - 负责**机器人状态转换与平滑**。
+  - 职责：
+    - 接收 3D 关键点。
+    - **骨架映射 (Kinematic Mapping)**：利用 `bvh_skeleton` 将 3D 坐标映射为机器人关节数据（如欧拉角）。
+    - **平滑滤波 (EMA Smoothing)**：消除映射过程中的抖动。
+  - 输出：平滑后的机器人状态数据。
 
-  3.1 视频预处理模块 (Frame Grabber)
-
-  - 功能：从摄像头或视频文件获取连续帧，进行 Resize（如 1080p $\rightarrow$ 720p）和归一化。
-  - 输出：cv2.Mat 类型的图像数据。
-
-  3.2 2D 检测与滑动窗口 (Detection & Windowing)
-
-  - 逻辑：调用现有的 get_detector_2d。
-  - 滑动窗口实现：
-    - 维护一个长度为 $N$ 的 collections.deque 队列。
-    - 每收到一帧新的 2D 关键点，压入队列。
-    - 当队列满足长度要求时，作为输入喂给 3D 模型。
-  - 关键点：这是解决“时序模型”无法处理单帧问题的核心。
-
-  3.3 3D 姿态推理模块 (Inference Engine)
-
-  - 功能：封装 TemporalModel。
-  - 输入：$N$ 帧的 2D 关键点序列。
-  - 输出：当前帧的 3D 关键点坐标 $(x, y, z)$。
-  - 优化：利用 causal=True 确保推理的因果性。
-
-  3.4 骨架映射层 (Kinematic Mapper) - 关键步骤
-
-  - 功能：将 3D 关键点坐标转换为机器人可识别的欧拉角（或四元数）。
-  - 处理流程：
-    a. 选择骨架：调用 h36m_skeleton 或 smartbody_skeleton。
-    b. 坐标转换：应用轴向对齐（如 $X \rightarrow -X$ 等）。
-    c. 点到角计算：基于骨骼层级结构计算每个关节的旋转角度。
-    d. 解耦映射：为后续加入手部做准备，定义好“躯干映射”和“手臂映射”。
-
-  3.5 平滑滤波与控制 (Smoothing & Controller)
-
-  - 平滑逻辑：采用 EMA（指数移动平均）滤波 处理 欧拉角 变化。
-    - 公式：$\theta_{smooth} = \alpha \cdot \theta_{new} + (1-\alpha) \cdot \theta_{prev}$
-  - MuJoCo 驱动：
-    - 在独立线程中运行 MuJoCo 仿真循环（如 500Hz）。
-    - 每当收到新的平滑欧拉角时，更新 mj_data.qpos 或 mj_data.ctrl。
-    - 外rapolation（可选）：如果模型输出频率低，利用当前速度向量在两个预测点间进行线性外推，保证仿真不卡顿。
-
-  ---
-
-  4. 并发与线程模型
-
-  为了保证实时性，系统必须采用多线程架构：
-
-  - 线程 A（视觉采集线程）：负责抓图、2D检测、模型推理。频率：~30 FPS。
-  - 线程 B（数据处理线程）：负责滑动窗口、Mapping转换、滤波。频率：~30 FPS。
-  - 线程 C（MuJoCo 仿真线程）：负责执行 mj_step。频率：500+ FPS。
-  - 通信机制：使用 线程安全队列 (Queue) 或 共享内存 传递最新的 3D 姿态数据。
-
-  ---
-
-  5. 实现路线图 (Roadmap)
-
-  Phase 1: 基础框架（明天开始）
-
-  - [ ] 创建 streaming_driver.py 基础类。
-  - [ ] 实现滑动窗口 Buffer。
-  - [ ] 打通 2D $\rightarrow$ 3D $\rightarrow$ 欧拉角 的全链路（先在屏幕上打印角度）。
-
-  Phase 2: 仿真对接
-
-  - [ ] 集成 MuJoCo 环境加载。
-  - [ ] 实现平滑滤波。
-  - [ ] 完成“视觉 $\rightarrow$ 仿真”的闭环，观察机器人在视频中同步运动。
-
-  Phase 3: 优化与扩展
-  - [ ] 优化延迟（引入预测补偿）。
+## 数据流向 (Data Flow)
+视频输入流 $\rightarrow$ **[vision_engine.py]** (2D $\rightarrow$ 3D) $\rightarrow$ **[processor.py]** (Mapping + Smoothing) $\rightarrow$ **[sim_engine.py]** $\rightarrow$ MuJoCo 仿真

@@ -1,50 +1,64 @@
-# Motion Pipeline Project Overview
+# Motion Pipeline 实时驱动系统
 
-这是一个从**视觉感知 (Vision)** 到 **机器人仿真 (MuJoCo Simulation)** 的端到端流式运动对齐流水线。
+该项目旨在实现从“原始视频流”到“MuJoCo 机器人关节控制”的低延迟、高稳定性实时闭环控制系统。
 
-## 核心目标
-实现从摄像头捕捉的 3D 姿态数据到 MuJoCo 仿真环境的低延迟、高精度、流式同步驱动。支持实时调参以解决复杂的坐标系对齐和关节映射问题。
+## 🚀 项目目标
+- **实时性**：通过多线程架构确保视频处理与仿真循环解耦，目标延迟 $\leq$ 100ms。
+- **稳定性**：通过滑动窗口 (Sliding Window) 和 EMA 平滑滤波消除 3D 推理产生的抖动。
+- **闭环控制**：支持从视觉感知到机器人动作的端到端映射。
 
----
+## 🏗 系统架构设计
+系统采用高度解耦的模块化架构，确保各组件职责单一：
 
-## 项目结构与功能描述
+### 1. 视觉引擎 (`vision_engine.py`)
+负责**端到端的视觉感知转换**。
+- **核心职责**：
+  - 执行 2D 关键点检测 (基于 AlphaPose/YOLO)。
+  - 维护滑动窗口 (Sliding Window) 缓存最近的 2D 序列。
+  - 利用 `TemporalModel` 将 2D 关键点序列转换为 3D 关键点坐标。
+- **输出**：高精度的 3D 关键点。
 
-### 1. `config/` (核心配置中心)
-存放所有系统的参数配置文件，支持热重载（Hot-Reloading）。
-- `mapping.json`: 关节映射表（Actuator $\rightarrow$ BVH Joint），包含 Gain, Sign, Offset。
-- `camera.json`: 摄像机内参、外参、分辨率及坐标系校准参数。
-- `pose_params.json`: PoseNet 模型路径、置信度阈值、关键点索引等。
+### 2. 数据处理器 (`processor.py`)
+负责**机器人状态转换与平滑**。
+- **核心职责**：
+  - 接收来自视觉引擎的 3D 关键点。
+  - **骨架映射 (Kinematic Mapping)**：利用 `bvh_skeleton` 将 3D 坐标映射为机器人关节数据（如欧拉角）。
+  - **平滑滤波 (EMA Smoothing)**：应用指数移动平均算法消除映射过程中的细微抖动。
+- **输出**：平滑后的机器人状态数据。
 
-### 2. `vision/` (视觉感知前端)
-负责从物理世界获取原始数据。
-- `camera_capture.py`: 多线程/异步读取摄像头图像流，保证采集的实时性。
-- `pose_net_infer.py`: 加载 PoseNet 模型，将图像输入并推理出 3D 关键点坐标。
+### 3. 仿真引擎 (`sim_engine.py`)
+负责**物理仿真与动作执行**。
+- **核心职责**：
+  - 加载 MuJoCo 环境。
+  - 以高频（$\geq$ 500Hz）运行 `mj_step` 仿真循环。
+  - 异步接收 `processor.py` 发送的最新状态，更新机器人 `qpos` 或 `ctrl`。
 
-### 3. `processing/` (数据处理中间件)
-核心转换逻辑，负责数据清洗和坐标系转换。
-- `pose_to_bvh.py`: **核心转换模块**。将 PoseNet 输出的全局 3D 坐标转换为 BVH 格式的局部旋转（Local Rotations）。处理复杂的坐标系对齐。
-- `filter_smooth.py`: 提供平滑算法（如卡尔曼滤波、一阶低通滤波），减少传感器噪声引起的抖动。
+### 4. 主驱动程序 (`streaming_driver.py`)
+负责**系统编排与多线程管理**。
+- **核心职责**：
+  - 建立生产者-消费者模型，解耦视觉推理（约 30 FPS）与仿真循环（$\geq$ 500Hz）。
+  - 管理所有引擎的生命周期。
 
-### 4. `sync/` (同步驱动层)
-最终的控制逻辑，负责驱动仿真环境。
-- `bvh_to_mujoco.py`: 接收 BVH 数据，根据 `mapping.json` 计算电机目标位置，并下发给 MuJoCo。
-- `live_tuner.py`: 监控 `config/` 下的修改，实现“边跑边调”的流式调参功能。
+## 🚀 快速开始
 
-### 5. `logs/` (日志与调试)
-- 记录每帧的推理结果、转换后的旋转数据以及同步循环的步数统计。
+### 视觉部分测试
+在正式运行全流程驱动前，可先单独测试视觉流水线的 3D 推理能力：
+```bash
+python test_vision_pipeline.py
+```
+该脚本将启动摄像头并弹出窗口，实时展示 3D 关键点云。
 
----
+### 全流程驱动
+运行主驱动程序启动完整闭环：
+```bash
+python streaming_driver.py
+```
 
-## 整体数据流 (Workflow)
-
-1.  **采集层**: `camera_capture.py` $\rightarrow$ 原始图像 $\rightarrow$ `pose_net_infer.py` $\rightarrow$ **3D 关键点**。
-2.  **转换层**: **3D 关键点** $\rightarrow$ `pose_to_bvh.py` (坐标系对齐/分解) $\rightarrow$ **BVH 局部旋转数据**。
-3.  **驱动层**: **BVH 数据** $\rightarrow$ `bvh_to_mujoco.py` (映射/插值) $\rightarrow$ **MuJoCo 控制指令**。
-4.  **反馈环**: 用户修改 `config/*.json` $\rightarrow$ `live_tuner.py` $\rightarrow$ 实时更新驱动逻辑 $\rightarrow$ **MuJoCo 表现变化**。
-
----
-
-## 关键技术难点
-- **坐标系对齐 (Alignment)**：解决相机空间、BVH 空间与机器人物理空间的非线性映射。
-- **非对易性处理**：处理旋转顺序导致的轴向偏移。
-- **流式低延迟**：确保从图像输入到仿真反馈的延迟在可接受范围内。
+## 📂 目录结构
+- `vision_engine.py`: 2D $\rightarrow$ 3D 推理核心。
+- `processor.py`: 3D $\rightarrow$ 欧拉角映射与平滑核心。
+- `sim_engine.py`: MuJoCo 仿真逻辑。
+- `streaming_driver.py`: 多线程编排入口。
+- `common/`: 公共模型定义与工具函数。
+- `joints_detectors/`: 第三方检测算法库。
+- `bvh_skeleton/`: 骨架映射相关逻辑。
