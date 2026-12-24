@@ -28,7 +28,7 @@ def safe_imshow(title, image):
 def parse_args():
     parser = argparse.ArgumentParser(
         description='RTMPose ONNX inference demo.')
-    parser.add_argument('onnx_file', help='ONNX file path', default='rtmposefullbody.onnx')
+    parser.add_argument('onnx_file', help='ONNX file path', default='/rtmposefullbody.onnx')
     parser.add_argument(
         '--camera_index', help='Camera index to use (e.g., 0 for default webcam)', type=int, default=0)
     parser.add_argument(
@@ -146,7 +146,7 @@ def visualize(img: np.ndarray,
               keypoints: np.ndarray,
               scores: np.ndarray,
               display_mode: bool = False,
-              thr=0.1) -> np.ndarray:
+              thr=0.3) -> np.ndarray:
     """Visualize the keypoints and skeleton on image.
 
     Args:
@@ -192,19 +192,32 @@ def visualize(img: np.ndarray,
     ]
 
     # draw keypoints and skeleton
-    for kpts, score in zip(keypoints, scores):
-        keypoints_num = len(score)
-        # print('keypoints_num:', keypoints_num)
-        for kpt, color in zip(kpts, point_color):
+    # for kpts, score in zip(keypoints, scores):
+    #     keypoints_num = len(score)
+    #     # print('keypoints_num:', keypoints_num)
+    #     for kpt, color in zip(kpts, point_color):
 
-            cv2.circle(img, tuple(kpt.astype(np.int32)), 1, palette[color], 1,
-                       cv2.LINE_AA)
-        for (u, v), color in zip(skeleton, link_color):
-            if u < keypoints_num and v < keypoints_num \
-                        and score[u] > thr and score[v] > thr:
-                cv2.line(img, tuple(kpts[u].astype(np.int32)),
-                         tuple(kpts[v].astype(np.int32)), palette[color], 1,
-                         cv2.LINE_AA)
+    #         cv2.circle(img, tuple(kpt.astype(np.int32)), 1, palette[color], 1,
+    #                    cv2.LINE_AA)
+    #     for (u, v), color in zip(skeleton, link_color):
+    #         if u < keypoints_num and v < keypoints_num \
+    #                     and score[u] > thr and score[v] > thr:
+    #             cv2.line(img, tuple(kpts[u].astype(np.int32)),
+    #                      tuple(kpts[v].astype(np.int32)), palette[color], 1,
+    #                      cv2.LINE_AA)
+    for kpts, scores in zip(keypoints, scores):
+        keypoints_num = len(scores)
+        # print('kpts:', kpts, 'scores:', scores)
+        scocre_idx=0
+        for kpt, color in zip(kpts, point_color):
+            # print('kpt:', kpt, 'score:', score)
+            if scores[scocre_idx] > thr:
+                cv2.circle(img, tuple(kpt.astype(np.int32)), 2, palette[color], 1,cv2.LINE_AA)
+            scocre_idx+=1
+        for (start_idx, end_idx), color in zip(skeleton, link_color):
+            if start_idx < keypoints_num and end_idx < keypoints_num and scores[start_idx] > thr and scores[end_idx] > thr:
+                cv2.line(img, tuple(kpts[start_idx].astype(np.int32)),tuple(kpts[end_idx].astype(np.int32)), palette[color], 1,cv2.LINE_AA)
+    
     return img
 
 
@@ -517,5 +530,5 @@ def main():
 
 
 if __name__ == '__main__':
-    # 启动命令sample：  python webcam.py rtmposefullbody.onnx --camera_index 0
+    # 启动命令sample：  python webcamnew.py ./models/rtmposefullbody.onnx --camera_index 0
     main()

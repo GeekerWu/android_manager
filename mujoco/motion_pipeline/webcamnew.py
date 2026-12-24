@@ -10,7 +10,6 @@ import onnxruntime as ort
 
 logger = loguru.logger
 
-
 def safe_imshow(title, image):
     # 判断是否在有 DISPLAY 的环境中
     if 'DISPLAY' in os.environ and cv2.getBuildInformation().find('GUI') != -1:
@@ -24,7 +23,6 @@ def safe_imshow(title, image):
         print("当前环境无图形界面支持")
     return False
 
-
 def parse_args():
     parser = argparse.ArgumentParser(
         description='RTMPose ONNX inference demo.')
@@ -35,7 +33,6 @@ def parse_args():
         '--device', help='device type for inference', default='cpu')
     args = parser.parse_args()
     return args
-
 
 def preprocess(
     img: np.ndarray, input_size: Tuple[int, int] = (192, 256)
@@ -48,9 +45,9 @@ def preprocess(
 
     Returns:
         tuple:
-        - resized_img (np.ndarray): Preprocessed image.
-        - center (np.ndarray): Center of image.
-        - scale (np.ndarray): Scale of image.
+            - resized_img (np.ndarray): Preprocessed image.
+            - center (np.ndarray): Center of image.
+            - scale (np.ndarray): Scale of image.
     """
     # get shape of image
     img_shape = img.shape[:2]
@@ -69,7 +66,6 @@ def preprocess(
 
     return resized_img, center, scale
 
-
 def build_session(onnx_file: str, device: str = 'cpu') -> ort.InferenceSession:
     """Build onnxruntime session.
 
@@ -81,11 +77,10 @@ def build_session(onnx_file: str, device: str = 'cpu') -> ort.InferenceSession:
         sess (ort.InferenceSession): ONNXRuntime session.
     """
     providers = ['CPUExecutionProvider'
-                 ] if device == 'cpu' else ['CUDAExecutionProvider']
+                ] if device == 'cpu' else ['CUDAExecutionProvider']
     sess = ort.InferenceSession(path_or_bytes=onnx_file, providers=providers)
 
     return sess
-
 
 def inference(sess: ort.InferenceSession, img: np.ndarray) -> np.ndarray:
     """Inference RTMPose model.
@@ -108,9 +103,8 @@ def inference(sess: ort.InferenceSession, img: np.ndarray) -> np.ndarray:
 
     # run model
     outputs = sess.run(sess_output, sess_input)
-
+ 
     return outputs
-
 
 def postprocess(outputs: List[np.ndarray],
                 model_input_size: Tuple[int, int],
@@ -129,8 +123,8 @@ def postprocess(outputs: List[np.ndarray],
 
     Returns:
         tuple:
-        - keypoints (np.ndarray): Rescaled keypoints.
-        - scores (np.ndarray): Model predict scores.
+            - keypoints (np.ndarray): Rescaled keypoints.
+            - scores (np.ndarray): Model predict scores.
     """
     # use simcc to decode
     simcc_x, simcc_y = outputs
@@ -141,12 +135,11 @@ def postprocess(outputs: List[np.ndarray],
 
     return keypoints, scores
 
-
 def visualize(img: np.ndarray,
-              keypoints: np.ndarray,
-              scores: np.ndarray,
-              display_mode: bool = False,
-              thr=0.1) -> np.ndarray:
+            keypoints: np.ndarray,
+            scores: np.ndarray,
+            display_mode: bool = False,
+            thr=0.4) -> np.ndarray:
     """Visualize the keypoints and skeleton on image.
 
     Args:
@@ -154,7 +147,7 @@ def visualize(img: np.ndarray,
         keypoints (np.ndarray): Keypoints in image.
         scores (np.ndarray): Model predict scores.
         display_mode (bool): If True, displays the image and waits for a key press.
-        thr (float): Threshold for visualize.
+        thr (float): Threshold for visualize. 置信度阈值！
 
     Returns:
         np.ndarray: Visualized image.
@@ -174,7 +167,7 @@ def visualize(img: np.ndarray,
                 (129, 130), (130, 131), (131, 132)]
     # define color palette and link color (rgb)
     palette = [[51, 153, 255], [0, 255, 0], [255, 128, 0], [0, 255, 255],
-               [255, 153, 255], [102, 178, 255], [255, 51, 51]]
+                [255, 153, 255], [102, 178, 255], [255, 51, 51]]
     # define link color for each skeleton connection
     link_color = [
         1, 1, 2, 2, 0, 0, 0, 0, 1, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2,
@@ -190,26 +183,28 @@ def visualize(img: np.ndarray,
         4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 1, 1, 1, 1, 3, 2, 2, 2, 2, 4, 4, 4,
         4, 5, 5, 5, 5, 6, 6, 6, 6, 1, 1, 1, 1
     ]
-
     # draw keypoints and skeleton
-    for kpts, score in zip(keypoints, scores):
-        keypoints_num = len(score)
-        # print('keypoints_num:', keypoints_num)
+    for kpts, scores in zip(keypoints, scores):
+        keypoints_num = len(scores)
+        # print('kpts:', kpts, 'scores:', scores)
+        score_idx=0
         for kpt, color in zip(kpts, point_color):
-
-            cv2.circle(img, tuple(kpt.astype(np.int32)), 1, palette[color], 1,
-                       cv2.LINE_AA)
-        for (u, v), color in zip(skeleton, link_color):
-            if u < keypoints_num and v < keypoints_num \
-                        and score[u] > thr and score[v] > thr:
-                cv2.line(img, tuple(kpts[u].astype(np.int32)),
-                         tuple(kpts[v].astype(np.int32)), palette[color], 1,
-                         cv2.LINE_AA)
+            # print('kpt:', kpt, 'score:', score)
+            if scores[score_idx] > thr:
+                point_position=tuple(kpt.astype(np.int32))
+                offset=(0, 0)
+                text_position = tuple(map (sum, zip(point_position, offset)))
+                cv2.putText(img,str(score_idx),text_position,cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0,0,255), 1)
+                cv2.circle(img, tuple(kpt.astype(np.int32)), 2, palette[color], 1,cv2.LINE_AA)
+            score_idx+=1
+        for (start_idx, end_idx), color in zip(skeleton, link_color):
+            if start_idx < keypoints_num and end_idx < keypoints_num and scores[start_idx] > thr and scores[end_idx] > thr:
+                cv2.line(img, tuple(kpts[start_idx].astype(np.int32)),tuple(kpts[end_idx].astype(np.int32)), palette[color], 1,cv2.LINE_AA)
+    
     return img
 
-
 def bbox_xyxy2cs(bbox: np.ndarray,
-                 padding: float = 1.) -> Tuple[np.ndarray, np.ndarray]:
+                padding: float = 1.) -> Tuple[np.ndarray, np.ndarray]:
     """Transform the bbox format from (x,y,w,h) into (center, scale)
 
     Args:
@@ -220,10 +215,10 @@ def bbox_xyxy2cs(bbox: np.ndarray,
 
     Returns:
         tuple: A tuple containing center and scale.
-        - np.ndarray[float32]: Center (x, y) of the bbox in shape (2,) or
-            (n, 2)
-        - np.ndarray[float32]: Scale (w, h) of the bbox in shape (2,) or
-            (n, 2)
+            - np.ndarray[float32]: Center (x, y) of the bbox in shape (2,) or
+                (n, 2)
+            - np.ndarray[float32]: Scale (w, h) of the bbox in shape (2,) or
+                (n, 2)
     """
     # convert single bbox from (4, ) to (1, 4)
     dim = bbox.ndim
@@ -241,9 +236,8 @@ def bbox_xyxy2cs(bbox: np.ndarray,
 
     return center, scale
 
-
 def _fix_aspect_ratio(bbox_scale: np.ndarray,
-                      aspect_ratio: float) -> np.ndarray:
+                    aspect_ratio: float) -> np.ndarray:
     """Extend the scale to match the given aspect ratio.
 
     Args:
@@ -255,10 +249,9 @@ def _fix_aspect_ratio(bbox_scale: np.ndarray,
     """
     w, h = np.hsplit(bbox_scale, [1])
     bbox_scale = np.where(w > h * aspect_ratio,
-                          np.hstack([w, w / aspect_ratio]),
-                          np.hstack([h * aspect_ratio, h]))
+                        np.hstack([w, w / aspect_ratio]),
+                        np.hstack([h * aspect_ratio, h]))
     return bbox_scale
-
 
 def _rotate_point(pt: np.ndarray, angle_rad: float) -> np.ndarray:
     """Rotate a point by an angle.
@@ -273,7 +266,6 @@ def _rotate_point(pt: np.ndarray, angle_rad: float) -> np.ndarray:
     sn, cs = np.sin(angle_rad), np.cos(angle_rad)
     rot_mat = np.array([[cs, -sn], [sn, cs]])
     return rot_mat @ pt
-
 
 def _get_3rd_point(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     """To calculate the affine matrix, three pairs of points are required. This
@@ -292,7 +284,6 @@ def _get_3rd_point(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     direction = a - b
     c = b + np.r_[-direction[1], direction[0]]
     return c
-
 
 def get_warp_matrix(center: np.ndarray,
                     scale: np.ndarray,
@@ -347,7 +338,6 @@ def get_warp_matrix(center: np.ndarray,
 
     return warp_mat
 
-
 def top_down_affine(input_size: dict, bbox_scale: dict, bbox_center: dict,
                     img: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """Get the bbox image as the model input by affine transform.
@@ -360,8 +350,8 @@ def top_down_affine(input_size: dict, bbox_scale: dict, bbox_center: dict,
 
     Returns:
         tuple: A tuple containing center and scale.
-        - np.ndarray[float32]: img after affine transform.
-        - np.ndarray[float32]: bbox scale after affine transform.
+            - np.ndarray[float32]: img after affine transform.
+            - np.ndarray[float32]: bbox scale after affine transform.
     """
     w, h = input_size
     warp_size = (int(w), int(h))
@@ -380,9 +370,8 @@ def top_down_affine(input_size: dict, bbox_scale: dict, bbox_center: dict,
 
     return img, bbox_scale
 
-
 def get_simcc_maximum(simcc_x: np.ndarray,
-                      simcc_y: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+                    simcc_y: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """Get maximum response location and value from simcc representations.
 
     Note:
@@ -397,10 +386,10 @@ def get_simcc_maximum(simcc_x: np.ndarray,
 
     Returns:
         tuple:
-        - locs (np.ndarray): locations of maximum heatmap responses in shape
-            (K, 2) or (N, K, 2)
-        - vals (np.ndarray): values of maximum heatmap responses in shape
-            (K,) or (N, K)
+            - locs (np.ndarray): locations of maximum heatmap responses in shape
+                (K, 2) or (N, K, 2)
+            - vals (np.ndarray): values of maximum heatmap responses in shape
+                (K,) or (N, K)
     """
     N, K, Wx = simcc_x.shape
     simcc_x = simcc_x.reshape(N * K, -1)
@@ -425,9 +414,8 @@ def get_simcc_maximum(simcc_x: np.ndarray,
 
     return locs, vals
 
-
 def decode(simcc_x: np.ndarray, simcc_y: np.ndarray,
-           simcc_split_ratio) -> Tuple[np.ndarray, np.ndarray]:
+            simcc_split_ratio) -> Tuple[np.ndarray, np.ndarray]:
     """Modulate simcc distribution with Gaussian.
 
     Args:
@@ -437,14 +425,13 @@ def decode(simcc_x: np.ndarray, simcc_y: np.ndarray,
 
     Returns:
         tuple: A tuple containing center and scale.
-        - np.ndarray[float32]: keypoints in shape (K, 2) or (n, K, 2)
-        - np.ndarray[float32]: scores in shape (K,) or (n, K)
+            - np.ndarray[float32]: keypoints in shape (K, 2) or (n, K, 2)
+            - np.ndarray[float32]: scores in shape (K,) or (n, K)
     """
     keypoints, scores = get_simcc_maximum(simcc_x, simcc_y)
     keypoints /= simcc_split_ratio
 
     return keypoints, scores
-
 
 def main():
     args = parse_args()
@@ -465,6 +452,7 @@ def main():
 
     # 确保资源在使用完毕后能被释放
     try:
+        frame_count = 0
         while True:
             # 捕获一帧图像
             ret, img = cap.read()
@@ -481,12 +469,22 @@ def main():
                 logger.info('4. Inference...')
                 start_time = time.time()
                 outputs = inference(sess, resized_img)
+                # outputs 推理结果 （坐标未转换）
                 end_time = time.time()
                 logger.info(f'推理完成，耗时: {(end_time - start_time)*1000:.2f}ms')
 
                 # 3. 后处理
                 logger.info('5. Postprocess...')
                 keypoints, scores = postprocess(outputs, model_input_size, center, scale)
+
+                # --- 调试打印输出格式 ---
+                if frame_count % 30 == 0:
+                   
+                    print(f"--- Debug (frame {frame_count}) ---")
+                    print(f"Keypoints shape: {keypoints.shape}")
+                    print(f"Keypoints: {keypoints}")
+                    print(f"Scores shape: {scores.shape}")
+                    print(f"Scores: {scores}")
 
                 # 4. 可视化（实时显示模式）
                 logger.info('6. Visualize inference result...')
@@ -495,11 +493,21 @@ def main():
                 # cv2.imwrite('test.jpg',newimg)
 
             except Exception as e:
+                # logger.error(f"处理当前帧时发生错误: {e}")
+                # if 'newimg' in locals():
+                #     cv2.imshow('RTMPose Detection (Error)', newimg)
+                # else:
+                #     pass
+                # cv2.waitKey(1)
+                
                 logger.error(f"处理当前帧时发生错误: {e}")
                 # 遇到错误时，仍然需要显示原始帧，避免用户看到黑屏
                 cv2.imshow('RTMPose Detection (Error)', newimg)
                 cv2.waitKey(1)
+
                 continue
+
+            frame_count += 1
 
             # 显示结果并等待按键，控制帧率
             cv2.imshow('RTMPose Detection', newimg)
@@ -515,7 +523,6 @@ def main():
         cv2.destroyAllWindows()
         logger.info('Webcam 资源已释放，程序退出。')
 
-
 if __name__ == '__main__':
-    # 启动命令sample：  python webcamnew.py ./models/rtmposefullbody.onnx --camera_index 0
+    # 启动命令sample：  python webcam.py ./models/rtmposefullbody.onnx --camera_index 0
     main()

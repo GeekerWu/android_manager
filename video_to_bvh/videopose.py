@@ -135,12 +135,13 @@ def main(args):
 
     print('-> [Step 2/4] 开始执行 3D 模型推理...')
     input_keypoints = keypoints.copy()
+    print(f"-> 输入关键点形状: {input_keypoints.shape} , sample:{input_keypoints[0]}, pad: {pad}, causal_shift: {causal_shift} ,augment: {args.test_time_augmentation}")
     gen = UnchunkedGenerator(None, None, [input_keypoints],
                              pad=pad, causal_shift=causal_shift, augment=args.test_time_augmentation,
                              kps_left=kps_left, kps_right=kps_right, joints_left=joints_left, joints_right=joints_right)
     # evaluate 函数执行模型前向传播，得到 3D 坐标序列 (prediction)
     prediction = evaluate(gen, model_pos, return_predictions=True)
-
+    print(f"-> 3D 推理输出形状: {prediction.shape} , sample:{prediction[0]}")
 
     # ========================= 第三步：坐标系转换与校准 =========================
     print("-> [Step 3/4] 开始进行世界坐标系转换和基线对齐...")
@@ -356,5 +357,5 @@ if __name__ == '__main__':
     # 示例运行：使用 AlphaPose 检测器处理名为 kunkun_cut.mp4 的视频，执行整个流程。
     # inference_video('outputs/inputvideo/kunkun_cut.mp4', 'alpha_pose')
     # inference_video('outputs/inputvideo/walk.mp4', 'alpha_pose')
-    # inference_video('outputs/inputvideo/kunkun_cut_one_second.mp4', 'alpha_pose')
-    inference_video('outputs/inputvideo/test.mp4', 'alpha_pose')
+    inference_video('outputs/inputvideo/kunkun_cut_one_second.mp4', 'alpha_pose')
+    # inference_video('outputs/inputvideo/test.mp4', 'alpha_pose')
