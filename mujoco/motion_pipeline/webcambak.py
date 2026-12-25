@@ -6,6 +6,8 @@ import os
 import cv2
 import loguru
 import numpy as np
+import matplotlib.pyplot as plt
+from mpl_toolkits.mplot3d import Axes3D  # noqa: F401  # 导入3D绘图工具，新版可省略
 import onnxruntime as ort
 
 from pose3d_transformer import Pose3DTransformer
@@ -28,8 +30,8 @@ def safe_imshow(title, image):
 def parse_args():
     parser = argparse.ArgumentParser(
         description='RTMPose ONNX 2D pose & H36M 3D pose estimation.Demo')
-    parser.add_argument('onnx_file', help='ONNX file path', default='/models/rtmposefullbody.onnx')
-    parser.add_argument('h36m_file', help='H36M bin file path', default='/models/pretrained_h36m_detectron_coco.bin')
+    parser.add_argument('onnx_file', help='ONNX file path', default='./models/rtmposefullbody.onnx')
+    parser.add_argument('h36m_file', help='H36M bin file path', default='./models/pretrained_h36m_detectron_coco.bin')
     parser.add_argument(
         '--camera_index', help='Camera index to use (e.g., 0 for default webcam)', type=int, default=0)
     parser.add_argument(
@@ -127,8 +129,12 @@ def postprocess(outputs: List[np.ndarray],
 
     Returns:
         tuple:
-            - keypoints (np.ndarray): Rescaled keypoints.
-            - scores (np.ndarray): Model predict scores.
+            - keypoints (np.ndarray): Rescaled keypoints, shape (N, K, 2).
+            - scores (np.ndarray): Model predict scores, shape (N, K).
+            - idx (np.ndarray): Keypoint index per point, shape (N, K),
+              i.e. idx[n, k] == k. Use it to label points in visualize()
+              and to select body points (e.g. idx < 17 for COCO-17)
+              before 2D->3D inference.
     """
     # use simcc to decode
     simcc_x, simcc_y = outputs
@@ -137,11 +143,15 @@ def postprocess(outputs: List[np.ndarray],
     # rescale keypoints
     keypoints = keypoints / model_input_size * scale + center - scale / 2
 
-    return keypoints, scores
+    # Point index / label for each keypoint, aligned with keypoints/scores.
+    idx = np.broadcast_to(np.arange(keypoints.shape[1]), keypoints.shape[:2]).copy()
+
+    return keypoints, scores, idx
 
 def visualize(img: np.ndarray,
             keypoints: np.ndarray,
             scores: np.ndarray,
+            idx: np.ndarray = None,
             display_mode: bool = False,
             thr=0.4) -> np.ndarray:
     """Visualize the keypoints and skeleton on image.
@@ -150,6 +160,9 @@ def visualize(img: np.ndarray,
         img (np.ndarray): Input image in shape.
         keypoints (np.ndarray): Keypoints in image.
         scores (np.ndarray): Model predict scores.
+        idx (np.ndarray): Keypoint index per point, shape (N, K), from
+            postprocess(); drawn as the label on each point. Falls back
+            to 0..K-1 when None.
         display_mode (bool): If True, displays the image and waits for a key press.
         thr (float): Threshold for visualize. 置信度阈值！
 
@@ -188,19 +201,17 @@ def visualize(img: np.ndarray,
         4, 5, 5, 5, 5, 6, 6, 6, 6, 1, 1, 1, 1
     ]
     # draw keypoints and skeleton
-    for kpts, scores in zip(keypoints, scores):
+    if idx is None:
+        idx = np.broadcast_to(np.arange(keypoints.shape[1]), keypoints.shape[:2])
+    for kpts, scores, idxs in zip(keypoints, scores, idx):
         keypoints_num = len(scores)
-        # print('kpts:', kpts, 'scores:', scores)
-        score_idx=0
-        for kpt, color in zip(kpts, point_color):
-            # print('kpt:', kpt, 'score:', score)
-            if scores[score_idx] > thr:
+        for pos, (kpt, color, point_idx) in enumerate(zip(kpts, point_color, idxs)):
+            if scores[pos] > thr:
                 point_position=tuple(kpt.astype(np.int32))
-                offset=(0, 0)
+                offset=(5, -5)
                 text_position = tuple(map (sum, zip(point_position, offset)))
-                cv2.putText(img,str(score_idx),text_position,cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0,0,255), 1)
+                cv2.putText(img,str(point_idx),text_position,cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0,0,255), 1)
                 cv2.circle(img, tuple(kpt.astype(np.int32)), 2, palette[color], 1,cv2.LINE_AA)
-            score_idx+=1
         for (start_idx, end_idx), color in zip(skeleton, link_color):
             if start_idx < keypoints_num and end_idx < keypoints_num and scores[start_idx] > thr and scores[end_idx] > thr:
                 cv2.line(img, tuple(kpts[start_idx].astype(np.int32)),tuple(kpts[end_idx].astype(np.int32)), palette[color], 1,cv2.LINE_AA)
@@ -437,6 +448,150 @@ def decode(simcc_x: np.ndarray, simcc_y: np.ndarray,
 
     return keypoints, scores
 
+# Persistent matplotlib state: built once, only data is updated per frame.
+# Rebuilding the figure every frame (plt.close('all') + new figure) is what
+# caused the flicker; keeping the artists lets the user drag/rotate freely.
+_POSE3D_STATE = {}
+
+def draw_3d_pose(kpts_3d: np.ndarray, scores: np.ndarray = None,
+                 width: int = 640, height: int = 480, thr: float = 0.4):
+    """Update a persistent 3D window with joints (17, 3) in pixel units.
+
+    kpts_3d is world-space (x=horizontal, y=depth, z=up) in normalized
+    units: the model input was kpts_2d / [1000, 1002], so the display
+    coordinates reverse that scaling and remap the axes so the default
+    view is a front view with Y up:
+
+        display X = kpts_3d[:, 0] * 1000   (horizontal)
+        display Y = kpts_3d[:, 2] * 1000   (up, world z)
+        display Z = kpts_3d[:, 1] * 1002   (depth, world y)
+
+    Note this only rescales the world frame to pixel magnitude; after
+    camera_to_world the values are not the original 2D pixel positions.
+
+    The 3D model itself outputs no confidence, so `scores` is the 2D
+    RTMPose confidence of the corresponding COCO-17 point (same order
+    as kpts_3d: 3D joint i <-> 2D point i). Points below `thr` (e.g. an
+    arm not in frame, where 2D still emits a hallucinated coordinate)
+    are drawn faint/gray and their index labels hidden; links touching
+    a low-confidence joint are drawn gray dashed. Pass scores=None to
+    draw everything normally.
+
+    Joints are 3D scatter points, skeleton links are 3D lines, plus the
+    world coordinate axes at the origin. The figure/axes/artists are
+    created once; each call only updates their data and redraws, so
+    there is no flicker and the view angle survives between frames.
+    """
+    if kpts_3d is None:
+        return
+    pts = np.asarray(kpts_3d, dtype=np.float64)
+    if pts.ndim == 3:  # (N, 17, 3) -> first person
+        pts = pts[0]
+    if pts.size == 0:
+        return
+
+    if scores is not None:
+        scores = np.asarray(scores, dtype=np.float64)
+        if scores.ndim > 1:  # (N, 17) -> first person
+            scores = scores[0]
+        scores = scores[:len(pts)]
+        if len(scores) < len(pts):
+            scores = np.pad(scores, (0, len(pts) - len(scores)),
+                            constant_values=1.0)
+    else:
+        scores = np.ones(len(pts))
+
+    # Reverse the pre-model normalization and remap to X-right / Y-up / Z-depth.
+    disp = np.empty_like(pts)
+    disp[:, 0] = pts[:, 0] * 1000.0
+    disp[:, 1] = pts[:, 2] * 1000.0
+    disp[:, 2] = pts[:, 1] * 1002.0
+    pts = disp
+
+    # COCO-17 skeleton (the first 19 links of the 133-point skeleton).
+    skeleton = [(15, 13), (13, 11), (16, 14), (14, 12), (11, 12), (5, 11),
+                (6, 12), (5, 6), (5, 7), (6, 8), (7, 9), (8, 10), (1, 2),
+                (0, 1), (0, 2), (1, 3), (2, 4), (3, 5), (4, 6)]
+    link_colors = ['green'] * 7 + ['orange'] * 4 + ['cyan'] * 4 + ['red'] * 4
+
+    state = _POSE3D_STATE
+    fig = state.get('fig')
+    if fig is None or not plt.fignum_exists(fig.number):
+        plt.ion()
+        fig = plt.figure(figsize=(width / 100, height / 100))
+        ax = fig.add_subplot(111, projection='3d')
+        lines = []
+        for (a, b), color in zip(skeleton, link_colors):
+            line, = ax.plot([0, 0], [0, 0], [0, 0],
+                            color=color, linewidth=2)
+            lines.append(line)
+        # World axes from the origin (ground point); static, drawn once.
+        axis_len = 600.0  # 0.6 normalized * 1000 (pixel units)
+        for end, color, label in [((axis_len, 0., 0.), 'red', 'X'),
+                                  ((0., axis_len, 0.), 'green', 'Y'),
+                                  ((0., 0., axis_len), 'blue', 'Z')]:
+            ax.plot([0., end[0]], [0., end[1]], [0., end[2]],
+                    color=color, linewidth=2)
+            ax.text(end[0], end[1], end[2], label, color=color, fontsize=12)
+        scat = ax.scatter([0], [0], [0], s=40, c='red',
+                          edgecolors='white', depthshade=True)
+        texts = [ax.text(0, 0, 0, str(idx), fontsize=8)
+                 for idx in range(len(pts))]
+        ax.set_xlabel('X')
+        ax.set_ylabel('Y')
+        ax.set_zlabel('Z')
+        ax.set_title('3D Pose (pixel units, X-right / Y-up / Z-depth)')
+        # Front view: X horizontal, Y up, Z pointing at the viewer.
+        ax.view_init(elev=90, azim=-90)
+        fig.tight_layout()
+        state.update(fig=fig, ax=ax, lines=lines, scat=scat, texts=texts,
+                     limits_set=False)
+        plt.show(block=False)
+
+    # --- Only update data from here on; do not touch view angle/limits. ---
+    ax = state['ax']
+    ok = scores >= thr
+    for line, (a, b), color in zip(state['lines'], skeleton, link_colors):
+        if a < len(pts) and b < len(pts):
+            line.set_data_3d([pts[a, 0], pts[b, 0]],
+                             [pts[a, 1], pts[b, 1]],
+                             [pts[a, 2], pts[b, 2]])
+            # A link is only trustworthy when both ends are.
+            if ok[a] and ok[b]:
+                line.set_color(color); line.set_alpha(1.0); line.set_linestyle('-')
+            else:
+                line.set_color('gray'); line.set_alpha(0.25); line.set_linestyle('--')
+    scat = state['scat']
+    scat._offsets3d = (pts[:, 0], pts[:, 1], pts[:, 2])
+    scat.set_facecolors([(1.0, 0.0, 0.0, 1.0) if good else (0.6, 0.6, 0.6, 0.35)
+                         for good in ok])
+    scat.set_edgecolors([(1.0, 1.0, 1.0, 1.0) if good else (0.6, 0.6, 0.6, 0.35)
+                         for good in ok])
+    # Must be an ndarray: Path3DCollection stores it raw in _sizes3d and
+    # indexes it with an np array during draw; a list raises TypeError.
+    scat.set_sizes(np.array([40 if good else 12 for good in ok], dtype=np.float64))
+    for idx, text in enumerate(state['texts']):
+        if idx < len(pts):
+            text.set_position((pts[idx, 0], pts[idx, 1], pts[idx, 2]))
+            text.set_visible(ok[idx])
+
+    if not state['limits_set']:  # Fix limits once so rotation stays put.
+        mins, maxs = pts.min(axis=0), pts.max(axis=0)
+        spans = np.maximum(maxs - mins, 1e-6)
+        center = (mins + maxs) / 2
+        half = spans.max() / 2 * 1.1
+        ax.set_xlim(center[0] - half, center[0] + half)
+        ax.set_ylim(center[1] - half, center[1] + half)
+        ax.set_zlim(center[2] - half, center[2] + half)
+        try:
+            ax.set_box_aspect((1, 1, 1))
+        except Exception:
+            pass
+        state['limits_set'] = True
+
+    fig.canvas.draw_idle()
+
+
 def main():
     args = parse_args()
     logger.info('Start running model on RTMPose...')
@@ -459,11 +614,6 @@ def main():
     h, w = sess.get_inputs()[0].shape[2:]
     model_input_size = (w, h)
 
-    
-
-    # 创建独立的3D结果窗口
-    cv2.namedWindow("3D Pose Result", cv2.WINDOW_NORMAL)
-
     # 确保资源在使用完毕后能被释放
     try:
         frame_count = 0
@@ -484,12 +634,11 @@ def main():
                   outputs = inference(sess, resized_img)
 
                   # 3. 后处理 (得到 133 个点的 2D 坐标和得分)
-                  keypoints, scores = postprocess(outputs, model_input_size, center, scale)
+                  keypoints, scores, idx = postprocess(outputs, model_input_size, center, scale)
 
                   # --- 【核心变动：3D 转化】 ---
-                  # 这里假设你已经筛选出了模型需要的 17 个核心点索引
-                  # 如果你还没确定索引，可以暂时用 keypoints[:17, :]
-                  kpts_2d_17 = keypoints[:17, :]
+                  # postprocess 返回 (N, K, 2)；wholebody 前 17 个点即 COCO-17
+                  kpts_2d_17 = keypoints[0, :17, :] if keypoints.ndim == 3 else keypoints[:17, :]
 
                   # 将 2D 像素坐标归一化到 1000x1002 空间 (参考 vision_engine_legacy.py)
                   kpts_2d_norm = kpts_2d_17 / [1000, 1002]
@@ -499,42 +648,17 @@ def main():
 
                   # 4. 可视化 (2D)
                   # 这里是原来的 visualize 函数，它会画出你在 webcam.py 里加的那些标号
-                  newimg = visualize(img, keypoints, scores, display_mode=True)
+                  newimg = visualize(img, keypoints, scores, idx=idx, display_mode=True)
 
-                  # 5. 展示 3D 结果 (如果推理已完成)
+                  # 5. 展示 3D 结果：把对应 2D 点的置信度一并传入，
+                  #    3D 模型本身无置信度，低分点在 3D 中弱化显示。
                   if kpts_3d is not None:
-                      # 这里可以根据 kpts_3d 画出简单的点云或骨架
-                      # 目前我们先在控制台打印，或者在 3D 窗口画出简单的点
-                      cv2.putText(img, f"3D Coord: {kpts_3d[0]}", (10, 30),
-                                   cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
-                      # 你可以在这里添加更复杂的 3D 绘制逻辑
-                      cv2.imshow("3D Pose Result", img) # 暂用 img 展示，后续可以换成 3D 渲染图
+                      scores_17 = scores[0, :17] if scores.ndim == 3 else scores[:17]
+                      draw_3d_pose(kpts_3d, scores=scores_17)
 
             except Exception as e:
-                logger.error(f"处理当前帧时发生错误: {e}")
-                if 'newimg' in locals():
-                    cv2.imshow('RTMPose Detection (Error)', newimg)
-                keypoints, scores = postprocess(outputs, model_input_size, center, scale)
-                # --- 【核心变动：3D 转化】 ---
-                # 这里假设你已经筛选出了模型需要的 17 个核心点索引
-                # 如果你还没确定索引，可以暂时用 keypoints[:17, :]
-                kpts_2d_17 = keypoints[:17, :]
-                # 将 2D 像素坐标归一化到 1000x1002 空间 (参考 vision_engine_legacy.py)
-                kpts_2d_norm = kpts_2d_17 / [1000, 1002]
-                # 调用 3D 引擎获取结果
-                kpts_3d = pose_engine.update_and_infer(kpts_2d_norm)
-                # 4. 可视化 (2D)
-                # 这里是原来的 visualize 函数，它会画出你在 webcam.py 里加的那些标号
-                newimg = visualize(img, keypoints, scores, display_mode=True)
-                # 5. 展示 3D 结果 (如果推理已完成)
-                if kpts_3d is not None:
-                    # 这里可以根据 kpts_3d 画出简单的点云或骨架
-                    # 目前我们先在控制台打印，或者在 3D 窗口画出简单的点
-                    cv2.putText(img, f"3D Coord: {kpts_3d[0]}", (10, 30),
-                                cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
-                    # 你可以在这里添加更复杂的 3D 绘制逻辑
-                    cv2.imshow("3D Pose Result", img) # 暂用 img 展示，后续可以换成 3D 渲染图
-            except Exception as e:
+                # Log and skip this frame; do NOT retry the same failing
+                # block here (the old retry re-raised and killed the loop).
                 logger.error(f"处理当前帧时发生错误: {e}")
                 if 'newimg' in locals():
                     cv2.imshow('RTMPose Detection (Error)', newimg)

@@ -103,7 +103,7 @@ class Pose3DTransformer:
         # device).
         pad = (self.model_pos.receptive_field() - 1) // 2
         input_keypoints= np.array(self.buffer)
-        print(f"-> 输入关键点形状: {input_keypoints.shape}, sample:{input_keypoints[0]}, pad: {pad}")
+        # print(f"-> 输入关键点形状: {input_keypoints.shape}, sample:{input_keypoints[0]}, pad: {pad}")
         generator = UnchunkedGenerator(
             None, None, [input_keypoints],
             pad=pad, causal_shift=0, augment=False,
