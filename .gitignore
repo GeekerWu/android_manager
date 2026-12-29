@@ -10,7 +10,7 @@
 # Ignore local cache files
 /raw_data_cache.md
 
-/.claude/
+.claude/
 # --- Python ---
 __pycache__/
 *.py[cod]
