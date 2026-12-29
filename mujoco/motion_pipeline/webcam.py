@@ -41,6 +41,14 @@ def parse_args():
         '--score_thr', help='Confidence threshold for drawing keypoints '
         'in the 2D and 3D views; points below it are not drawn',
         type=float, default=0.3)
+    parser.add_argument(
+        '--mujoco', action='store_true',
+        help='Also drive the fullbody MuJoCo model from the Euler channels '
+        '(driver is created lazily once the converter has calibrated)')
+    parser.add_argument(
+        '--mujoco_model', default='',
+        help='Path to the MuJoCo MJCF model; default: '
+        'model/fullbody/mjcf/fullbody_mujoco_update.xml')
 
     args = parser.parse_args()
     return args
@@ -688,6 +696,12 @@ def main():
     h, w = sess.get_inputs()[0].shape[2:]
     model_input_size = (w, h)
 
+    # --- 3D 点 -> 欧拉角转换器（校准/映射细节都在 euler_converter 里） ---
+    from euler_converter import RealtimeEulerConverter
+    euler_converter = RealtimeEulerConverter(
+        calibration_frames=30, score_thr=args.score_thr)
+    mujoco_driver = None  # lazily created on first calibrated channel
+
     # 确保资源在使用完毕后能被释放
     try:
         frame_count = 0
@@ -698,6 +712,7 @@ def main():
                 logger.warning('无法从摄像头捕获帧，可能是设备断开或视频结束。退出循环。')
                 break
 
+            frame_count += 1
             # 1. 预处理
             logger.info('--- 正在处理帧...')
             try:
@@ -732,7 +747,40 @@ def main():
                   #    3D 输出的 H36M-17 顺序，低于 --score_thr 的点不显示。
                   if kpts_3d is not None:
                       scores_17 = scores[0, :17] if scores.ndim == 3 else scores[:17]
+                    #   print(f'draw_3d_pose: {kpts_3d}')  
                       draw_3d_pose(kpts_3d, scores=scores_17, thr=args.score_thr)
+
+                      # 6. 3D 点 -> 欧拉角；校准完成后（每 30 个有效帧）
+                      #    驱动 MuJoCo。channel 为 None 表示仍在校准或本帧无效。
+                      channel = euler_converter.update(kpts_3d, scores_17)
+                      if euler_converter.low_score_joints:
+                          # Non-gating: these joints were still converted,
+                          # but the driver freezes actuators depending on
+                          # them. Log throttled so it does not flood.
+                          if frame_count % 30 == 0:
+                              logger.info(
+                                  'low-score COCO joints (driver will '
+                                  f'freeze dependent actuators): '
+                                  f'{euler_converter.low_score_joints}')
+                      if channel is None:
+                        logger.info(f"euler None: valid={euler_converter.valid_count} "
+                        f"ready={euler_converter.header_ready} "
+                        f"reason={euler_converter.last_reject_reason!r} "
+                        f"min_score={scores_17.min():.2f}")
+                      if channel is not None:
+                          if args.mujoco and mujoco_driver is None:
+                              from mujoco_driver import MujocoDriver
+                              mujoco_driver = MujocoDriver(
+                                  model_path=args.mujoco_model or None,
+                                  channel_layout=euler_converter.channel_layout,
+                                  score_thr=args.score_thr)
+                              logger.info('MuJoCo driver started')
+                          if mujoco_driver is not None:
+                              mujoco_driver.update(
+                                  channel, scores=scores_17,
+                                  score_thr=args.score_thr)
+                          else:
+                              logger.debug(f'euler channel: {channel}')
 
             except Exception as e:
                 # Log and skip this frame; do NOT retry the same failing
@@ -747,6 +795,8 @@ def main():
             if key == ord('q'):
                 break
     finally:
+        if mujoco_driver is not None:
+            mujoco_driver.close()
         cap.release()
         cv2.destroyAllWindows()
         logger.info('Webcam 资源已释放，程序退出。')

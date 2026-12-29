@@ -10,6 +10,9 @@
 - [x] [2026-12-25] **关键点 idx 标号贯通**：`postprocess` 返回 `(keypoints, scores, idx)`，`visualize` 按 idx 标号，便于在 2D 结果中预览与筛查身体点。
 - [x] [2026-12-25] **2D 置信度迁移到 3D 显示**：3D 模型本身无置信度，现将当前帧 `scores[0, :17]` 透传给 `draw_3d_pose`；低于 `thr=0.4` 的点变灰半透明小点、标号隐藏，任一端低分的连线变灰虚线。已修复 `set_sizes` 须传 `np.array` 的绘制报错。（注：此版显示逻辑已被 2026-12-28 的 `draw_3d_pose` 重写取代。）
 - [x] [2026-12-28] **重写 `draw_3d_pose`**（`mujoco/motion_pipeline/webcam.py`）：重写 3D 姿态绘制，修正 3D 关键点显示顺序问题。
+- [x] [2026-12-29] **3D => MuJoCo 实时链路跑通**：`webcam.py` 经 `euler_converter`（3D 点 → 欧拉角，校准 30 帧）+ `mujoco_driver`（actuator 映射 + `data.ctrl` 下发）直接驱动 fullbody 模型，不再写 BVH 文件；大致流程已跑通。（注：部分关节旋转/角度可能未对齐，见明日任务。）
+- [x] [2026-12-29] **置信度过滤分层**：`euler_converter._is_valid` 只卡髋均值，其余低分关节记入 `low_score_joints`；`mujoco_driver` 按 `JOINT_SCORE_DEPS` 依赖链冻结对应 actuator，避免单点低分冻结整条链路。
+- [x] [2026-12-29] **脚本文档补齐**：新增 `mujoco/motion_pipeline/euler_converter.md` 与 `mujoco_driver.md`（结构/接口/关键约定，细节以代码注释为准）；同步更新 `webcam.md` 的欧拉角/MuJoCo 接入段落。
 9	
 10	# 待办任务
 11	
@@ -25,8 +28,10 @@
 - [x] [2026-12-28] **低分 2D 点处理**：已通过 `draw_3d_pose` 重写解决——3D 显示按 `--score_thr` 过滤低分点/连线（Hip 低于阈值整帧不画），不再显示不可信的幻觉点位。
 - [x] [2026-12-28] **身体点筛选与顺序对齐**：已通过 `draw_3d_pose` 重写解决——wholebody-133 前 17 个即 COCO-17，显示时经 `COCO2H36M_MAPPING` 映射到 3D 输出的 H36M-17 顺序，修正了 3D 点位显示顺序问题。
 
-### 明日任务 (2026-12-29)
-- [ ] **3D => BVH**：将 webcam 实时输出的 3D 关键点（H36M-17）转换为 BVH，衔接已跑通的 BVH → MuJoCo 流程。
+### 明日任务 (2026-12-30)
+- [ ] **mujoco_driver 关节旋转/角度对齐**：逐关节核对 `ACTUATOR_TO_BVH_MAPPING` 的 `channel_idx`、gain、sign、offset 与 `pose2euler` 的 rotation order 是否匹配（重点：Hips/Spine/Spine3 链与左右腿/臂），修正方向相反或幅度不对的关节。
+- [ ] **低分冻结实测**：遮挡/移出单肢验证对应 actuator 冻结、其余关节继续跟随，确认冻结后恢复跟随无跳变。
+- [ ] **校准与窗口行为复核**：确认 30 帧校准、header 重建与 `Header ready` 打印在全身/半身场景下表现符合预期。
 
 ### 低优先级/未来规划
 21	- [ ] **kimodo_bvh_parse 脚本开发**：用于适配 NVIDIA 生成的 BVH 文件转换（当前使用视频 AlphaPose 转化出的 BVH）。此功能用于支持未来的“文生动作”需求。优先级：最低。

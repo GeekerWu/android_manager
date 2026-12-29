@@ -111,7 +111,8 @@ class Pose3DTransformer:
             joints_left=[4, 5, 6, 11, 12, 13], joints_right=[1, 2, 3, 14, 15, 16])
 
         prediction = evaluate(generator, self.model_pos, return_predictions=True)
-        print(f"-> 3D 推理输出形状: {prediction.shape} , sample:{prediction[0]}")
+        print(f"-> 3D 推理输出形状: {prediction.shape}")
+        # print(f"-> 3D 推理输出形状: {prediction.shape} , sample:{prediction[0]}")
         # Camera -> world over the whole sequence, then ground the Z
         # baseline (videopose.py:150-153). Only the latest frame is
         # returned for real-time display.

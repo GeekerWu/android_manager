@@ -21,6 +21,8 @@ python webcam.py ./models/rtmposefullbody.onnx ./models/pretrained_h36m_detectro
 | `--camera_index` | `0` | 摄像头编号 |
 | `--device` | `cpu` | `cpu` / 其他值走 CUDA provider |
 | `--score_thr` | `0.3` | 2D/3D 显示的置信度阈值 |
+| `--mujoco` | 关 | 同时用欧拉角驱动 fullbody MuJoCo 模型（校准完成后懒加载驱动器） |
+| `--mujoco_model` | 默认 `model/fullbody/mjcf/fullbody_mujoco_update.xml` | MuJoCo MJCF 路径 |
 
 按 `q` 退出。单帧异常只跳过该帧，不退出循环。
 
@@ -59,10 +61,28 @@ python webcam.py ./models/rtmposefullbody.onnx ./models/pretrained_h36m_detectro
 - **置信度代理**：3D 模型不输出置信度，显示时借用当前帧 2D 的 COCO-17 置信度，经 `COCO2H36M_MAPPING` 重排到 H36M-17 顺序（眼/耳无对应 → 0；Hip 取左右髋均值；Spine/Thorax 无来源 → 0）。低于 `thr` 的点/连线隐藏；**Hip 低于 `thr` 则整帧不画**。
 - 注意：低分 2D 点仍原样喂给 3D 模型，阈值只影响显示。
 
+## 欧拉角 / MuJoCo（薄接入）
+
+主循环在 `draw_3d_pose` 之后只做：
+
+```
+channel = euler_converter.update(kpts_3d, scores_17)   # 校准前/无效帧为 None
+if args.mujoco and channel and driver 未建: MujocoDriver(channel_layout=..., score_thr=...)
+if driver: driver.update(channel, scores=scores_17, score_thr=args.score_thr)
+```
+
+校准（攒 30 个有效帧建 header）、`(-X, Z, Y)` 换轴、`pose2euler` 调用都在
+`euler_converter.py`；actuator 映射与 `data.ctrl` 下发都在 `mujoco_driver.py`，
+实时链路不再经过 BVH 文件 / `bvh_parser`。不加 `--mujoco` 时只打印（debug 级）channel。
+置信度过滤分两层：`euler_converter` 只卡髋（低分整帧拒），其余低分关节记入
+`low_score_joints`；`mujoco_driver` 按 `JOINT_SCORE_DEPS` 依赖链冻结对应 actuator。
+
 ## 依赖文件
 
 - `pose3d_transformer.py` — 3D 推理引擎
 - `common/camera.py` — 2D 坐标归一化
+- `euler_converter.py`（文档：`euler_converter.md`）— 3D 点 → 欧拉角
+- `mujoco_driver.py`（文档：`mujoco_driver.md`）— 欧拉角 → MuJoCo（仅 `--mujoco` 时加载）
 - `models/rtmposefullbody.onnx`、`models/pretrained_h36m_detectron_coco.bin`
 
 ## 已知小问题
